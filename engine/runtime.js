@@ -87,15 +87,25 @@
     }
     document.body.classList.add('is-locked');
 
-    // La musica parte dentro il tocco sulla busta e non si ferma più: Safari (iPhone e Mac) rifiuta un play()
-    // fatto dopo, fuori dal tocco, e la canzone restava muta. Durante l'apertura resta a volume zero (dove il browser
-    // lo permette: su iPhone il volume non si regola) e all'invito riparte dall'inizio, salendo piano.
+    // La musica parte solo a invito aperto, dopo la busta. Il tocco sulla busta serve a "sbloccarla" per Safari
+    // (iPhone e Mac rifiutano un play() fatto dopo, fuori da un tocco): la si avvia muta e la si ferma subito,
+    // così durante la busta non si sente nulla (su iPhone il volume non si regola, il muto sì).
     function unlockAudio() {
       if (audioUnlocked || !music) return;
       audioUnlocked = true;
-      music.volume = 0;
+      music.muted = true;
       var p = music.play();
-      if (p && p.catch) p.catch(function () { audioUnlocked = false; });
+      if (p && p.then) {
+        p.then(function () {
+          if (musicaPartita) { music.muted = false; return; }
+          music.pause();
+          try { music.currentTime = 0; } catch (e) { /* ignorato */ }
+          music.muted = false;
+        }).catch(function () { music.muted = false; audioUnlocked = false; });
+      } else {
+        music.pause();
+        music.muted = false;
+      }
     }
 
     // La musica si scarica mentre si guarda la busta, così al tocco parte subito
@@ -129,6 +139,7 @@
       if (musicaPartita || !music) return;
       musicaPartita = true;
       fadeBaseOut();
+      music.muted = false;
       music.volume = 0;
       try { music.currentTime = 0; } catch (e) { /* ignorato */ }
       var p = music.paused ? music.play() : null;
