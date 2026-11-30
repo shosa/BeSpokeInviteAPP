@@ -165,7 +165,7 @@ const TOOLS: Anthropic.Tool[] = [
   }),
   tool(
     "setBlockProp",
-    "Cambia un testo, un numero, un colore, una scelta o un interruttore di un blocco. Per togliere un testo dall'invito (una riga, un'etichetta come «Tocca per aprire» o «Scorri») usa value vuoto: quella scritta non si vede più. Gli interruttori vogliono \"true\" o \"false\": per nascondere la data sotto i nomi nell'intestazione, showDate = \"false\" sul blocco hero.",
+    "Cambia un testo, un numero, un colore, una scelta o un interruttore di un blocco. Per togliere un testo dall'invito (una riga, un'etichetta come «Tocca per aprire» o «Scorri») usa value vuoto: quella scritta non si vede più. Gli interruttori vogliono \"true\" o \"false\": la data sotto i nomi nell'intestazione è nascosta di serie: per mostrarla, showDate = \"true\" sul blocco hero (\"false\" la nasconde).",
     { blockId: str, key: str, value: str },
   ),
   tool("setBlockList", "Sostituisce un elenco di un blocco (colori del dress code, voci del programma). itemsJson è un array JSON di oggetti con i campi della voce.", {

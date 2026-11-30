@@ -115,8 +115,9 @@ export function renderInvitePage(input: PageInput): string {
       if (v === "" && k in globals && !fieldKeys.has(k)) continue;
       merged[k] = v;
     }
-    // Intestazione con la data spenta: la riga della data sotto i nomi sparisce (i template la mostrano solo se c'è).
-    if (block.type === "hero" && merged.showDate === false) merged.date = { day: "", month: "", monthShort: "", year: "", weekday: "", long: "", iso: "" };
+    // Data sotto i nomi nell'intestazione: spenta di serie in tutti i template (la data c'è già nel resto dell'invito).
+    // Si riaccende con «Mostra la data sotto i nomi». Spenta, la riga sparisce: i template la mostrano solo se c'è.
+    if (block.type === "hero" && merged.showDate !== true) merged.date = { day: "", month: "", monthShort: "", year: "", weekday: "", long: "", iso: "" };
     // Le etichette scritte nel blocco sostituiscono quelle del tema, solo per questo blocco.
     const labelTexts: Record<string, string> = {};
     for (const l of BLOCK_LABELS[block.type as BlockType] ?? []) {
@@ -398,6 +399,10 @@ const BGVIDEO_CSS = `.zone{position:relative;isolation:isolate}
 
 // Busta-video: il filmato è parte dell'invito, senza controlli del browser. Dove sta «Tocca per aprire» lo decide lo stile.
 const ENVELOPE_CSS = `[data-cover-video]{pointer-events:none}
+/* Filmato della busta non ancora pronto (rete lenta): il testo resta visibile e pulsa finché l'apertura parte. */
+[data-cover].wei-opening.wei-loading [data-cover-tap]{opacity:1!important;animation:wei-wait 1.1s ease-in-out infinite}
+@keyframes wei-wait{0%,100%{opacity:1}50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){[data-cover].wei-loading [data-cover-tap]{animation:none}}
 [data-cover-video]::-webkit-media-controls,[data-cover-video]::-webkit-media-controls-enclosure{display:none!important}
 [data-cover-video]::-webkit-media-controls-start-playback-button{display:none!important}`;
 

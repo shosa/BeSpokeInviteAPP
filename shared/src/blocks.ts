@@ -114,9 +114,9 @@ export const BLOCKS: BlockDef[] = [
       { key: "kicker", label: "Testo sopra i nomi", type: "text", group: "Intestazione", max: 60 },
       { key: "occasion", label: "Sottotitolo", type: "text", group: "Intestazione", max: 60 },
       { key: "couplePhoto", label: "Foto principale", type: "photo", group: "Intestazione" },
-      { key: "showDate", label: "Mostra la data sotto i nomi", type: "toggle", group: "Intestazione", default: true },
+      { key: "showDate", label: "Mostra la data sotto i nomi", type: "toggle", group: "Intestazione", default: false },
     ],
-    defaults: { kicker: "Con gioia", occasion: "Per sempre", couplePhoto: "", showDate: true },
+    defaults: { kicker: "Con gioia", occasion: "Per sempre", couplePhoto: "", showDate: false },
     defaultsEn: { kicker: "With joy", occasion: "Forever" },
   },
   {

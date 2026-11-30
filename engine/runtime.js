@@ -87,20 +87,15 @@
     }
     document.body.classList.add('is-locked');
 
-    // Sblocca l'audio dentro il primo tocco (Android). Il "pausa" finale deve controllare
-    // musicaPartita: la promessa di play() si risolve dopo il click e spegnerebbe la canzone appena avviata.
+    // La musica parte dentro il tocco sulla busta e non si ferma più: Safari (iPhone e Mac) rifiuta un play()
+    // fatto dopo, fuori dal tocco, e la canzone restava muta. Durante l'apertura resta a volume zero (dove il browser
+    // lo permette: su iPhone il volume non si regola) e all'invito riparte dall'inizio, salendo piano.
     function unlockAudio() {
       if (audioUnlocked || !music) return;
       audioUnlocked = true;
       music.volume = 0;
       var p = music.play();
-      if (p && p.then) {
-        p.then(function () {
-          if (musicaPartita) return;
-          music.pause();
-          music.currentTime = 0;
-        }).catch(function () {});
-      }
+      if (p && p.catch) p.catch(function () { audioUnlocked = false; });
     }
 
     // La musica si scarica mentre si guarda la busta, così al tocco parte subito
@@ -135,7 +130,8 @@
       musicaPartita = true;
       fadeBaseOut();
       music.volume = 0;
-      var p = music.play();
+      try { music.currentTime = 0; } catch (e) { /* ignorato */ }
+      var p = music.paused ? music.play() : null;
       if (p && p.catch) p.catch(function () {});
       var v = 0;
       var salita = setInterval(function () {
@@ -156,7 +152,10 @@
     // Ultima rete: se il browser ha comunque rifiutato, la musica riparte al primo tocco.
     function armResume() {
       if (!music) return;
-      function resume() {
+      function resume(e) {
+        // Il tocco sul pulsante della musica lo gestisce il pulsante: qui la faceva partire e il pulsante,
+        // vedendola già in riproduzione, la rimetteva in pausa (servivano due tocchi).
+        if (toggle && e && e.target && toggle.contains(e.target)) return cleanup();
         if (!music.paused || userPaused) return cleanup();
         var r = music.play();
         if (r && r.then) r.then(cleanup).catch(function () {});
@@ -199,13 +198,39 @@
       // con "riduci movimento" la busta non si apre: niente base, solo la musica
       if (reduced() || !video) { startBase(); setTimeout(close, reduced() ? 0 : 1200); return; }
       startBase();
-      var p = video.play();
-      if (p && p.catch) p.catch(close);
-      watchEnd();
-      // rete di sicurezza: se il filmato non parte o si blocca, si entra lo stesso
-      setTimeout(function () {
-        if (!closed && (video.paused || !video.currentTime)) close();
-      }, 2500);
+      // Il filmato della busta va visto com'è stato pensato: se non è ancora pronto (rete lenta) la busta aspetta,
+      // con il testo che pulsa; durante l'apertura un rallentamento non salta all'invito, lo si aspetta.
+      // Si entra lo stesso solo se il filmato va in errore o resta fermo a lungo.
+      var started = false;
+      function go() {
+        if (started || closed) return;
+        started = true;
+        overlay.classList.remove('wei-loading');
+        var p = video.play();
+        if (p && p.catch) p.catch(close);
+        watchEnd();
+        watchStall();
+      }
+      if (video.readyState >= 3) go();
+      else {
+        overlay.classList.add('wei-loading');
+        video.addEventListener('canplay', go, { once: true });
+        video.addEventListener('canplaythrough', go, { once: true });
+        try { if (video.preload !== 'auto') { video.preload = 'auto'; video.load(); } } catch (e) { /* ignorato */ }
+        setTimeout(function () { if (!started) close(); }, 20000);
+      }
+    }
+
+    // Rete di sicurezza: il filmato fermo (nessun avanzamento) per 15 secondi di fila, o in pausa senza essere partito.
+    function watchStall() {
+      var last = -1, still = 0;
+      var timer = setInterval(function () {
+        if (closed) return clearInterval(timer);
+        if (video.currentTime !== last) { last = video.currentTime; still = 0; return; }
+        still += 500;
+        if (video.paused && video.readyState >= 3 && !video.ended) { var r = video.play(); if (r && r.catch) r.catch(function () {}); }
+        if (still >= 15000) { clearInterval(timer); close(); }
+      }, 500);
     }
 
     // Il filmato finisce con la busta aperta: la dissolvenza parte lì. Controllo a intervalli, non "timeupdate".

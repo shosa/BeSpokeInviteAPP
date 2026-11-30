@@ -714,6 +714,8 @@ button.bl-crumb:hover { color: var(--brass); }
   .bl-app .bl-fab-row { position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 50; display: flex; align-items: center; gap: 10px; }
   .bl-app .bl-fab-row .bl-assist-fab { position: static; flex: none; }
   .bl-app .bl-fab-primary { flex: 1; min-height: 46px; padding: 0 18px; font-size: 13px; }
+  /* Spazio in fondo ai pannelli: l'ultima proprietà non finisce sotto i pulsanti BeSpoke AI e Pubblica. */
+  .bl-app .bl-left, .bl-app .bl-right { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 901px) {
   .bl-app .bl-fab-row { display: none; }
