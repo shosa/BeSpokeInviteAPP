@@ -108,15 +108,19 @@ export function renderInvitePage(input: PageInput): string {
     for (const f of blockDef(block.type)?.fields ?? []) {
       if (f.type === "toggle" && merged[f.key] === undefined) merged[f.key] = f.default ?? false;
     }
+    // Un campo del blocco lasciato vuoto resta vuoto (es. il nome del luogo): il cliente ha scelto di non mostrarlo.
+    // Solo le proprietà che non sono campi del blocco (inviti vecchi) ricadono, se vuote, sui dati dell'evento.
+    const fieldKeys = new Set((blockDef(block.type)?.fields ?? []).map((f) => f.key));
     for (const [k, v] of Object.entries(block.props)) {
-      if (v === "" && k in globals) continue;
+      if (v === "" && k in globals && !fieldKeys.has(k)) continue;
       merged[k] = v;
     }
-    // Le etichette modificate nel blocco sostituiscono quelle del tema, solo per questo blocco.
+    // Le etichette scritte nel blocco sostituiscono quelle del tema, solo per questo blocco.
     const labelTexts: Record<string, string> = {};
     for (const l of BLOCK_LABELS[block.type as BlockType] ?? []) {
       const v = block.props[l.key];
-      if (typeof v === "string" && v.trim()) labelTexts[l.tKey] = v;
+      // Vuota = nessun testo in quel punto; manca del tutto (inviti salvati prima del campo) = etichetta del tema.
+      if (typeof v === "string") labelTexts[l.tKey] = v.trim();
     }
     if (Object.keys(labelTexts).length) merged.t = { ...(globals.t as Record<string, string>), ...labelTexts };
     // Il tipo del luogo si mostra con il suo nome (Villa, Chiesa…), nella lingua dell'invito.
