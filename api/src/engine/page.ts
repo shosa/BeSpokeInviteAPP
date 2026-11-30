@@ -115,6 +115,8 @@ export function renderInvitePage(input: PageInput): string {
       if (v === "" && k in globals && !fieldKeys.has(k)) continue;
       merged[k] = v;
     }
+    // Intestazione con la data spenta: la riga della data sotto i nomi sparisce (i template la mostrano solo se c'è).
+    if (block.type === "hero" && merged.showDate === false) merged.date = { day: "", month: "", monthShort: "", year: "", weekday: "", long: "", iso: "" };
     // Le etichette scritte nel blocco sostituiscono quelle del tema, solo per questo blocco.
     const labelTexts: Record<string, string> = {};
     for (const l of BLOCK_LABELS[block.type as BlockType] ?? []) {

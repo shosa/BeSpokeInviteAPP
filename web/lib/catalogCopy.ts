@@ -84,6 +84,7 @@ const FIELD_COPY_EN: Record<string, string> = {
   transparent: "Transparent",
   occasion: "Subtitle",
   couplePhoto: "Main photo",
+  showDate: "Show the date under the names",
   heading: "Title",
   body: "Text",
   photos: "Photos",
