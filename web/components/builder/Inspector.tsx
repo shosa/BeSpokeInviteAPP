@@ -15,11 +15,12 @@ import { Checkbox } from "@/components/ui/Checkbox";
 // Luogo e indirizzo: con il blocco Mappa si modificano lì, non nel pannello Evento.
 const LOCATION_KEYS = ["address"];
 
-// I testi del template (sopratitolo, etichette): se il campo è vuoto mostra il testo predefinito, così si può modificare.
+// I testi del template (sopratitolo, etichette): se il campo non è mai stato toccato mostra il testo predefinito, così
+// si può modificare; svuotato dal cliente resta vuoto (prima, cancellando l'ultima lettera, il testo tornava).
 function templateValue(p: Props, def: BlockDef, key: string): unknown {
   const raw = (p.block!.props as Values)[key];
   const isTemplateText = (def.type === "hero" && key === "kicker") || (BLOCK_LABELS[def.type] ?? []).some((l) => l.key === key);
-  if (!isTemplateText || (raw !== undefined && raw !== "")) return raw ?? def.defaults[key];
+  if (!isTemplateText || raw !== undefined) return raw ?? def.defaults[key];
   return (p.config.locale === "en" ? def.defaultsEn?.[key] : undefined) ?? def.defaults[key];
 }
 

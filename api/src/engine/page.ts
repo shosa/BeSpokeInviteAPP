@@ -373,7 +373,12 @@ const SCROLL_CSS = `html{scroll-behavior:smooth}
 const SCROLL_CUE_CSS = `@media (prefers-reduced-motion:no-preference){
 .scroll-cue span,.scroll-cue .arrow{animation:scroll-cue-bob 2.8s ease-in-out infinite}
 }
-@keyframes scroll-cue-bob{0%,100%{translate:0 0}50%{translate:0 8px}}`;
+@keyframes scroll-cue-bob{0%,100%{translate:0 0}50%{translate:0 8px}}
+/* Testo «Scorri» svuotato dal cliente: niente pillola (sfondo, bordo), resta solo la freccia. */
+.scroll-cue span:empty{display:none!important}
+/* Testo «Tocca per aprire» svuotato: il riquadro non disegna sfondo, bordo e ombra attorno al nulla. */
+[data-cover-label]:empty{display:none!important}
+[data-cover-tap]:has([data-cover-label]:empty){background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}`;
 
 // «Tocca per aprire» della busta: rimbalza se lo sceglie il cliente (data-tap-bounce), senza sfondo se lo sceglie (data-tap-plain).
 // Il rimbalzo usa `translate`, così il centraggio dello stile resta.
