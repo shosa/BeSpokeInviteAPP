@@ -131,7 +131,7 @@ function blockCatalogText(): string {
   return BLOCKS.map((b) => {
     const fields = b.fields
       .filter((f) => SCALAR.has(f.type) || FILE_TYPES.has(f.type) || f.type === "list")
-      .map((f) => `${f.key} (${f.type})`)
+      .map((f) => `${f.key} (${f.type}: ${f.label})`)
       .join(", ");
     return `- ${b.type} · ${b.label}${b.feature ? ` · funzione ${b.feature}` : ""}${b.unique ? " · unico" : ""}${b.locked ? " · obbligatorio" : ""}${b.anchored ? " · sempre in cima" : ""}: ${fields || "nessun testo"}`;
   }).join("\n");
@@ -163,7 +163,11 @@ const TOOLS: Anthropic.Tool[] = [
   tool("setEventType", "Cambia il tipo di evento (matrimonio, compleanno…).", {
     eventType: { type: "string", enum: EVENT_TYPES.map((e) => e.id) },
   }),
-  tool("setBlockProp", "Cambia un testo, un numero, un colore, una scelta o un interruttore di un blocco.", { blockId: str, key: str, value: str }),
+  tool(
+    "setBlockProp",
+    "Cambia un testo, un numero, un colore, una scelta o un interruttore di un blocco. Per togliere un testo dall'invito (una riga, un'etichetta come «Tocca per aprire» o «Scorri») usa value vuoto: quella scritta non si vede più. Gli interruttori vogliono \"true\" o \"false\": per nascondere la data sotto i nomi nell'intestazione, showDate = \"false\" sul blocco hero.",
+    { blockId: str, key: str, value: str },
+  ),
   tool("setBlockList", "Sostituisce un elenco di un blocco (colori del dress code, voci del programma). itemsJson è un array JSON di oggetti con i campi della voce.", {
     blockId: str,
     key: str,

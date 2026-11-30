@@ -150,7 +150,9 @@ function applyAction(config: InviteConfig, action: Action, ctx: ActionContext): 
       const value = coerce(field, action.value);
       if (value === undefined) return { error: `valore non valido per ${field.label}` };
       const clean = sanitizeValues([field], { [field.key]: value }, features)[field.key];
-      if (clean === emptyValue(field) && action.value !== "") return { error: `valore non valido per ${field.label}` };
+      // Valore scartato dalla pulizia (diventato quello vuoto): non valido. Gli interruttori sono sempre validi qui
+      // (coerce ha già accettato solo "true"/"false"), anche quando coincidono con il valore di serie.
+      if (field.type !== "toggle" && clean === emptyValue(field) && action.value !== "") return { error: `valore non valido per ${field.label}` };
       return { config: { ...config, event: { ...config.event, [field.key]: clean } } };
     }
     case "setBlockProp": {
@@ -163,7 +165,7 @@ function applyAction(config: InviteConfig, action: Action, ctx: ActionContext): 
       const value = coerce(field, action.value);
       if (value === undefined) return { error: `valore non valido per ${field.label}` };
       const clean = sanitizeValues([field], { [field.key]: value }, features)[field.key];
-      if (clean === emptyValue(field) && action.value !== "") return { error: `valore non valido per ${field.label}` };
+      if (field.type !== "toggle" && clean === emptyValue(field) && action.value !== "") return { error: `valore non valido per ${field.label}` };
       return {
         config: { ...config, blocks: config.blocks.map((b) => (b.id === block.id ? { ...b, props: { ...b.props, [field.key]: clean } } : b)) },
       };
