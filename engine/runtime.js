@@ -198,27 +198,16 @@
       // con "riduci movimento" la busta non si apre: niente base, solo la musica
       if (reduced() || !video) { startBase(); setTimeout(close, reduced() ? 0 : 1200); return; }
       startBase();
-      // Il filmato della busta va visto com'è stato pensato: se non è ancora pronto (rete lenta) la busta aspetta,
-      // con il testo che pulsa; durante l'apertura un rallentamento non salta all'invito, lo si aspetta.
-      // Si entra lo stesso solo se il filmato va in errore o resta fermo a lungo.
-      var started = false;
-      function go() {
-        if (started || closed) return;
-        started = true;
-        overlay.classList.remove('wei-loading');
-        var p = video.play();
-        if (p && p.catch) p.catch(close);
-        watchEnd();
-        watchStall();
-      }
-      if (video.readyState >= 3) go();
-      else {
-        overlay.classList.add('wei-loading');
-        video.addEventListener('canplay', go, { once: true });
-        video.addEventListener('canplaythrough', go, { once: true });
-        try { if (video.preload !== 'auto') { video.preload = 'auto'; video.load(); } } catch (e) { /* ignorato */ }
-        setTimeout(function () { if (!started) close(); }, 20000);
-      }
+      // Il filmato parte subito, dentro il tocco (iPhone lo richiede, e non lo scarica prima del play). Se la rete
+      // è lenta e il filmato si ferma a caricare, la busta aspetta con il testo che pulsa invece di saltare
+      // all'invito: si entra lo stesso solo se il filmato va in errore o resta fermo a lungo (watchStall).
+      overlay.classList.add('wei-loading');
+      video.addEventListener('playing', function () { overlay.classList.remove('wei-loading'); });
+      video.addEventListener('waiting', function () { if (!closed) overlay.classList.add('wei-loading'); });
+      var p = video.play();
+      if (p && p.catch) p.catch(close);
+      watchEnd();
+      watchStall();
     }
 
     // Rete di sicurezza: il filmato fermo (nessun avanzamento) per 15 secondi di fila, o in pausa senza essere partito.
