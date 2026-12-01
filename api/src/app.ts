@@ -1828,11 +1828,25 @@ export async function buildApp() {
 
   app.patch<{ Params: { id: string } }>("/api/admin/users/:id", async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return;
-    const role = (req.body as { role?: string })?.role;
-    if (role !== "admin" && role !== "user") return reply.code(400).send({ error: "Ruolo non valido" });
     if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Utente non trovato" });
-    await pool.query("UPDATE users SET role = $2 WHERE id = $1", [req.params.id, role]);
-    return { ok: true };
+    // Ruolo e/o email del cliente (es. un cliente che ha cambiato indirizzo). L'email deve essere valida e libera.
+    const b = (req.body ?? {}) as { role?: unknown; email?: unknown; name?: unknown };
+    if (b.role === undefined && b.email === undefined && b.name === undefined) return reply.code(400).send({ error: "Niente da modificare" });
+    if (b.role !== undefined && b.role !== "admin" && b.role !== "user") return reply.code(400).send({ error: "Ruolo non valido" });
+    const email = b.email === undefined ? undefined : String(b.email).trim().toLowerCase();
+    if (email !== undefined && (!EMAIL.test(email) || email.length > 200)) return reply.code(400).send({ error: "Email non valida" });
+    const name = b.name === undefined ? undefined : String(b.name).trim().slice(0, 120);
+    try {
+      const { rows } = await pool.query(
+        "UPDATE users SET role = COALESCE($2, role), email = COALESCE($3, email), name = COALESCE($4, name) WHERE id = $1 RETURNING id, email, name, role",
+        [req.params.id, b.role ?? null, email ?? null, name ?? null],
+      );
+      if (!rows[0]) return reply.code(404).send({ error: "Utente non trovato" });
+      return { ok: true, user: rows[0] };
+    } catch (e) {
+      if ((e as { code?: string }).code === "23505") return reply.code(409).send({ error: "Questa email è già usata da un altro utente" });
+      throw e;
+    }
   });
 
   // Solo fuori produzione: le email in outbox, per verificare il flusso senza provider di posta.

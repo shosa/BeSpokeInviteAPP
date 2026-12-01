@@ -27,7 +27,7 @@ const WRITE_NOTES = `
 - POST /api/admin/users/:id/grant {product: "invitation" (Invito VIP: tutti i template + planner) | "premium" (Invito Premium: tutti i template, senza planner) | "basic" (Invito base: solo template non Premium) | "planner", qty: 1-10, reason: "omaggio"|"rimborso"|"prova"|…, notify: boolean (email con il link)} → acquisto da attivare per il cliente (ordine manuale)
 - DELETE /api/admin/pending/:id → toglie un acquisto da attivare non ancora usato
 - POST /api/admin/users/:id/access-link → manda per email il link personale per entrare
-- PATCH /api/admin/users/:id {role: "admin"|"user"}
+- PATCH /api/admin/users/:id {role?: "admin"|"user", email?: nuova email (valida e non usata da altri), name?: nome} → anche più campi insieme
 - PATCH /api/admin/invitations/:id {addAssistantBonus: 1-1000} → regala richieste BeSpoke AI all'invito | {assistantCalls: n} → imposta le richieste usate (0 = azzera)
 - DELETE /api/admin/invitations/:id?confirm=<slug dell'invito> → elimina invito e risposte (irreversibile)
 - PATCH /api/admin/themes/:id {enabled?: boolean, premium?: boolean, categories?: string[]}

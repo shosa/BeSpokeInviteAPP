@@ -115,6 +115,11 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
     if (!window.confirm(t("Togliere questo acquisto da attivare?", "Remove this purchase to activate?"))) return;
     if (await post(`/api/admin/pending/${encodeURIComponent(orderId)}`, undefined, "DELETE")) { toast.success(t("Acquisto tolto.", "Purchase removed.")); void load(); }
   }
+  async function changeEmail() {
+    const next = window.prompt(t("Nuova email del cliente:", "Customer's new email:"), d?.user.email ?? "");
+    if (!next || next.trim().toLowerCase() === d?.user.email) return;
+    if (await post(`/api/admin/users/${id}`, { email: next.trim() }, "PATCH")) { toast.success(t("Email aggiornata.", "Email updated.")); void load(); }
+  }
   async function setRole(role: string) {
     if (await post(`/api/admin/users/${id}`, { role }, "PATCH")) { toast.success(t("Ruolo aggiornato.", "Role updated.")); void load(); }
   }
@@ -137,6 +142,7 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
           <p className="hint">{u.email}</p>
         </div>
         <div className="cu-actions">
+          <button type="button" className="btn outline small" disabled={busy} onClick={changeEmail}><Mail size={15} aria-hidden="true" />{t("Cambia email", "Change email")}</button>
           <button type="button" className="btn outline small" disabled={busy} onClick={sendLink}><Send size={15} aria-hidden="true" />{t("Manda link di accesso", "Send sign-in link")}</button>
           <select value={u.role} onChange={(e) => setRole(e.target.value)} aria-label={t("Ruolo", "Role")} disabled={busy}>
             <option value="user">{t("Cliente", "Customer")}</option>
