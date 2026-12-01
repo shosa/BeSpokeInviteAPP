@@ -68,7 +68,9 @@ export function SetupGate({ id, config, setupDone, children }: { id: string; con
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const steps = STEPS.filter((s) => s.key !== "questions" || rsvp === true);
+  // Save the date: lingua, nomi, data e luogo. Niente ringraziamento né conferma di presenza.
+  const isStd = config.blocks.some((b) => b.type === "savethedate");
+  const steps = STEPS.filter((s) => (isStd ? ["lang", "title", "date", "venue"].includes(s.key) : s.key !== "questions" || rsvp === true));
   const current = steps[Math.min(step, steps.length - 1)];
   const last = step >= steps.length - 1;
   const total = picked.size + custom.filter((c) => c.label.trim()).length;
@@ -77,7 +79,7 @@ export function SetupGate({ id, config, setupDone, children }: { id: string; con
   const blocker = (() => {
     if (current.key === "title" && !title.trim()) return t("Scrivete i nomi o il titolo dell'evento", "Enter the names or the event title");
     if (current.key === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return t("Scegliete la data", "Choose the date");
-    if (current.key === "rsvp" && rsvp === null) return t("Scegliete se chiedere la conferma", "Choose whether to ask for RSVPs");
+    if (!isStd && current.key === "rsvp" && rsvp === null) return t("Scegliete se chiedere la conferma", "Choose whether to ask for RSVPs");
     if (current.key === "questions" && total > 8) return t("Al massimo 8 domande", "At most 8 questions");
     if (current.key === "questions" && custom.some((c) => c.type === "choice" && c.label.trim() && c.options.split(",").filter((o) => o.trim()).length < 2)) return t("Le domande a scelta hanno bisogno di almeno due opzioni", "Choice questions need at least two options");
     return null;
@@ -107,7 +109,7 @@ export function SetupGate({ id, config, setupDone, children }: { id: string; con
       const res = await fetch(`/api/invitations/${id}/setup`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ locale, title, eventDate, venue, address, signature, rsvp: rsvp === true, questions: rsvp ? questions() : [] }),
+        body: JSON.stringify({ locale, title, eventDate, venue, address, signature: isStd ? "" : signature, rsvp: !isStd && rsvp === true, questions: !isStd && rsvp ? questions() : [] }),
       });
       const out = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(out.error ?? t("Non è stato possibile salvare", "Could not save"));

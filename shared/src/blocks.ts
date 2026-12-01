@@ -24,6 +24,7 @@ export const BLOCK_TYPES = [
   "gifts",
   "faq",
   "footer",
+  "savethedate",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 // Varianti di blocco con un markup diverso, scelte da una proprietà: la mappa come pulsante (mapMode = "button") e la
@@ -45,6 +46,7 @@ export type BlockDef = {
   unique?: boolean; // al massimo uno per invito
   locked?: boolean; // non si elimina, non si sposta né si duplica
   anchored?: boolean; // sempre al primo posto, non spostabile (si può eliminare)
+  only?: "savethedate"; // blocco di un solo tipo di template: gli inviti non lo usano (e il Save the date usa solo questo e la musica)
   fields: FieldDef[];
   defaults: Record<string, unknown>;
   defaultsEn?: Record<string, unknown>; // testi di partenza in inglese (invito in lingua inglese)
@@ -86,6 +88,29 @@ const PROGRAM_ITEM: FieldDef[] = [
 ];
 
 export const BLOCKS: BlockDef[] = [
+  {
+    // Save the date: una sola pagina, animata, senza busta. Tutto in un blocco: foto, nomi, data, conto alla rovescia,
+    // frase, luogo, calendario, foto o video di sfondo. Il template può aggiungere campi suoi (manifest.fields).
+    type: "savethedate",
+    label: "Save the date",
+    description: "Pagina unica: foto, nomi, data, conto alla rovescia, frase, luogo e «Aggiungi al calendario».",
+    unique: true,
+    locked: true,
+    only: "savethedate",
+    fields: [
+      { key: "kicker", label: "Testo sopra i nomi", type: "text", group: "Testi", max: 60 },
+      { key: "phrase", label: "Frase", type: "text", group: "Testi", max: 160 },
+      { key: "place", label: "Luogo (città o location)", type: "text", group: "Testi", max: 80 },
+      { key: "photo", label: "Foto centrale", type: "photo", group: "Immagini" },
+      { key: "bgPhoto", label: "Foto di sfondo", type: "photo", group: "Immagini" },
+      { key: "bgVideo", label: "Video di sfondo (senza audio)", type: "video", group: "Immagini" },
+      { key: "showCountdown", label: "Mostra il conto alla rovescia", type: "toggle", group: "Testi", default: true },
+      { key: "showCalendar", label: "Mostra «Aggiungi al calendario»", type: "toggle", group: "Testi", default: true },
+      { key: "calendarLabel", label: "Testo del pulsante calendario", type: "text", group: "Testi", max: 40 },
+    ],
+    defaults: { kicker: "Save the date", phrase: "Tenetevi liberi: vi aspettiamo per festeggiare insieme", place: "", photo: "", bgPhoto: "", bgVideo: "", showCountdown: true, showCalendar: true, calendarLabel: "Aggiungi al calendario" },
+    defaultsEn: { kicker: "Save the date", phrase: "Keep the date free: we can't wait to celebrate with you", calendarLabel: "Add to calendar" },
+  },
   {
     type: "cover",
     label: "Busta",
@@ -432,6 +457,17 @@ export type BlockInstance = {
 };
 
 export const blockDef = (type: string): BlockDef | undefined => BLOCKS.find((b) => b.type === type);
+// Campi di un blocco nel template scelto: quelli del motore più quelli che il template Save the date dichiara (fields).
+export function blockFields(type: string, theme?: { kind?: string; fields?: FieldDef[] } | null): FieldDef[] {
+  const base = blockDef(type)?.fields ?? [];
+  return type === "savethedate" && theme?.kind === "savethedate" && theme.fields?.length ? [...base, ...theme.fields] : base;
+}
+// Blocchi ammessi da un tipo di template: il Save the date ha solo il suo blocco e la musica; gli inviti tutti gli altri.
+export function blockAllowed(type: string, kind: "invitation" | "savethedate" = "invitation"): boolean {
+  const def = blockDef(type);
+  if (!def) return false;
+  return kind === "savethedate" ? type === "savethedate" || type === "music" : def.only !== "savethedate";
+}
 // Blocchi che non cambiano posizione: il principale e la busta.
 export const isFixedPosition = (type: string): boolean => !!(blockDef(type)?.locked || blockDef(type)?.anchored);
 
@@ -554,7 +590,7 @@ export function templateBlocks(demo: Record<string, unknown> | undefined, featur
   const has = (k?: AddonKey) => !k || (Array.isArray(features) ? features.includes(k) : features.has(k));
   const swap = (demo.blockSwap ?? {}) as Record<string, string>;
   const dropped = new Set<string>(["date", ...Object.values(swap)]);
-  const out = BLOCKS.filter((d) => !dropped.has(d.type) && (d.locked || d.anchored || d.type in demo))
+  const out = BLOCKS.filter((d) => !d.only && !dropped.has(d.type) && (d.locked || d.anchored || d.type in demo))
     .filter((d) => has(d.feature))
     .map((d) => {
       // Stesse proprietà della pagina demo: foto, testi e voci dichiarati dallo stile per quel blocco.
@@ -565,6 +601,16 @@ export function templateBlocks(demo: Record<string, unknown> | undefined, featur
       return block;
     });
   return out.length ? out : defaultBlocks(features);
+}
+
+// Blocchi di partenza di un Save the date: il suo blocco (valori del motore, poi quelli dei campi del template e gli
+// esempi del template) e la musica.
+export function saveTheDateBlocks(theme: { fields?: FieldDef[]; demo?: Record<string, unknown> }, locale: "it" | "en" = "it"): BlockInstance[] {
+  const block = makeBlock("savethedate", locale);
+  const own = Object.fromEntries((theme.fields ?? []).map((f) => [f.key, f.default ?? ""]));
+  const styled = theme.demo?.savethedate;
+  block.props = { ...block.props, ...own, ...(styled && typeof styled === "object" ? JSON.parse(JSON.stringify(styled)) : {}) };
+  return [block, makeBlock("music", locale)];
 }
 
 export function defaultBlocks(features: ReadonlySet<AddonKey> | AddonKey[]): BlockInstance[] {

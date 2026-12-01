@@ -39,6 +39,7 @@ import {
   blockDef,
   withTheme,
   csvCell,
+  saveTheDateBlocks,
   LOCALES,
   isLocale,
   cleanExtraLocales,
@@ -828,6 +829,36 @@ export async function buildApp() {
     return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-cache").send(html);
   });
 
+  // «Aggiungi al calendario» del Save the date e degli inviti pubblicati: evento .ics dai dati della versione online.
+  app.get<{ Params: { slug: string } }>("/api/public/invitations/:slug/calendar.ics", async (req, reply) => {
+    const { rows } = await pool.query("SELECT published_config, config FROM invitations WHERE slug = $1 AND status = 'paid' AND edit_count >= 1", [req.params.slug]);
+    const cfg = (rows[0]?.published_config ?? rows[0]?.config) as InviteConfig | undefined;
+    const date = String(cfg?.event?.eventDate ?? "");
+    if (!cfg || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return reply.code(404).type("text/plain; charset=utf-8").send("Evento non trovato");
+    const esc = (v: unknown) => String(v ?? "").replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, "\\n");
+    const time = String(cfg.event.eventTime ?? "");
+    const d = date.replace(/-/g, "");
+    let when: string;
+    if (/^\d{2}:\d{2}$/.test(time)) {
+      const [h, m] = time.split(":").map(Number);
+      const end = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), h! + 3, m!));
+      const pad = (n: number) => String(n).padStart(2, "0");
+      when = `DTSTART;TZID=Europe/Rome:${d}T${time.replace(":", "")}00\r\nDTEND;TZID=Europe/Rome:${end.getUTCFullYear()}${pad(end.getUTCMonth() + 1)}${pad(end.getUTCDate())}T${pad(end.getUTCHours())}${pad(end.getUTCMinutes())}00`;
+    } else {
+      const next = new Date(`${date}T12:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      when = `DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${next.toISOString().slice(0, 10).replace(/-/g, "")}`;
+    }
+    const where = cfg.event.address || cfg.event.venue || "";
+    const ics = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bespoke Invite//IT", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+      `UID:${req.params.slug}@thebespokeinvite.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`, when,
+      `SUMMARY:${esc(cfg.event.title)}`, ...(where ? [`LOCATION:${esc(where)}`] : []), `URL:${appUrl()}/i/${req.params.slug}`,
+      "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+    return reply.type("text/calendar; charset=utf-8").header("Content-Disposition", `attachment; filename="${req.params.slug}.ics"`).header("Cache-Control", "no-cache").send(ics);
+  });
+
   // Pagina dimostrativa di un tema, con dati d'esempio: la usano la home e la scheda dei modelli.
   // Suggerimenti di indirizzo mentre si scrive (OpenStreetMap, senza chiave). Risultati in cache per 10 minuti.
   const geoCache = new BoundedCache<string[]>(600_000);
@@ -897,7 +928,9 @@ export async function buildApp() {
   const coverJobs = new Map<string, Promise<string>>();
   app.get<{ Params: { id: string } }>("/api/themes/:id/cover.jpg", async (req, reply) => {
     const theme = themes().find((t) => t.manifest.id === req.params.id);
-    const poster = theme?.manifest.envelope?.poster;
+    // Busta del tema; per i Save the date (senza busta) la foto d'esempio del template.
+    const stdPhoto = theme?.manifest.kind === "savethedate" ? theme.manifest.demo.savethedate?.photo : undefined;
+    const poster = theme?.manifest.envelope?.poster ?? (typeof stdPhoto === "string" && stdPhoto.startsWith("assets/") ? stdPhoto : undefined);
     if (!theme || !poster) return reply.code(404).type("text/plain; charset=utf-8").send("Copertina non disponibile");
     // La chiave include la data del file: un tema sostituito dalla console ha subito la copertina nuova.
     const src = path.join(theme.dir, poster);
@@ -1172,7 +1205,9 @@ export async function buildApp() {
   async function createInvitationFromOrder(order: { id: string; user_id: string; draft: { model: string; themeId: string; eventType: string; addons: string[]; tier?: string }; amount_cents: number }, source: "shopify" | "local", orderRef: string, sample = false, guard: { sql: string; params: unknown[] } = { sql: "", params: [] }): Promise<string | null> {
     const c = await loadCatalog();
     const d = order.draft;
-    const theme = getTheme(c, d.themeId, d.model) ?? enabledThemes(c, d.model)[0];
+    // Save the date: template del suo tipo, un solo blocco (e la musica), tier "save_the_date".
+    const isStd = (d as { product?: string }).product === "savethedate";
+    const theme = getTheme(c, d.themeId, d.model) ?? enabledThemes(c, d.model, isStd ? "savethedate" : "invitation")[0];
     if (!theme) throw new Error("Nessun tema disponibile");
     const eventType = (EVENT_TYPES.find((e) => e.id === d.eventType)?.id ?? "wedding") as EventType;
     const addons = d.addons as AddonKey[];
@@ -1180,7 +1215,9 @@ export async function buildApp() {
     // Prova: tutte le funzioni del modello, altrimenti il motore nasconde i blocchi che le richiedono (galleria, video, mappa).
     const sampleAddons = [...ADDON_KEYS] as AddonKey[];
     // Stesso contenuto dell'anteprima: la configurazione di esempio del template, senza cambiare modello.
-    const config = sample
+    const config = isStd
+      ? await importStyleMedia({ ...defaultConfig(theme, d.model, eventType, activeFeatures(c, d.model, addons)), addons: [...ADDON_KEYS], blocks: saveTheDateBlocks(theme), rsvpQuestions: [] }, theme.id)
+      : sample
       ? await importStyleMedia({ ...sampleConfig(theme, "it"), addons: sampleAddons }, theme.id)
       : await importStyleMedia({ ...defaultConfig(theme, d.model, eventType, activeFeatures(c, d.model, addons)), addons: [...ADDON_KEYS] }, theme.id);
     const id = randomUUID();
@@ -1196,7 +1233,7 @@ export async function buildApp() {
       }
       await db.query(
         "INSERT INTO invitations (id, slug, user_id, config, status, purchased_addons, published_config, order_ref, tier, planner) VALUES ($1, $2, $3, $4, 'paid', $5, $4, $6, $7, $8)",
-        [id, slug, order.user_id, JSON.stringify(config), JSON.stringify(config.addons), orderRef, "rsvp", JSON.stringify({ templateMusic: templateMusicOf(config) })],
+        [id, slug, order.user_id, JSON.stringify(config), JSON.stringify(config.addons), orderRef, isStd ? "save_the_date" : "rsvp", JSON.stringify({ templateMusic: templateMusicOf(config) })],
       );
       await db.query("UPDATE orders SET status = 'paid', invitation_id = $2, source = $3 WHERE id = $1", [order.id, id, source]);
       await db.query("COMMIT");
@@ -1366,6 +1403,7 @@ export async function buildApp() {
     let invitations = 0;
     let basics = 0;
     let planners = 0;
+    let saveTheDates = 0; // l'Invito VIP include un Save the date
     for (const l of order.line_items ?? []) {
       const v = l.variant_id == null ? null : normalizeVariant(String(l.variant_id));
       const prod = l.product_id == null ? null : normalizeProduct(String(l.product_id));
@@ -1373,8 +1411,8 @@ export async function buildApp() {
       if (plannerProduct && prod === plannerProduct) planners += q;
       else if (v && basic && v === basic) basics += q;
       // L'invito completo include il planner (l'invito base no).
-      else if (v && v === base) { invitations += q; planners += q; }
-      else if (v && bundle && v === bundle) { invitations += q; planners += q; }
+      else if (v && v === base) { invitations += q; planners += q; saveTheDates += q; }
+      else if (v && bundle && v === bundle) { invitations += q; planners += q; saveTheDates += q; }
     }
     if (invitations === 0 && basics === 0 && planners === 0) return false;
     const email = (order.email ?? order.customer?.email ?? "").trim().toLowerCase();
@@ -1396,6 +1434,7 @@ export async function buildApp() {
     for (let n = 0; n < invitations; n++) rowsToAdd.push({ id: n === 0 ? String(order.id) : `${order.id}-${n + 1}`, draft: { model: c.models[0]?.id ?? "", themeId: "", eventType: "wedding", addons: [], tier: "rsvp" } });
     for (let n = 0; n < basics; n++) rowsToAdd.push({ id: `${order.id}-base${n === 0 ? "" : `-${n + 1}`}`, draft: { model: c.models[0]?.id ?? "", themeId: "", eventType: "wedding", addons: [], tier: "rsvp", plan: "base" } });
     for (let n = 0; n < planners; n++) rowsToAdd.push({ id: `${order.id}-planner${n === 0 ? "" : `-${n + 1}`}`, draft: { product: "planner" } });
+    for (let n = 0; n < saveTheDates; n++) rowsToAdd.push({ id: `${order.id}-std${n === 0 ? "" : `-${n + 1}`}`, draft: { product: "savethedate", model: c.models[0]?.id ?? "", themeId: "", eventType: "wedding", addons: [], tier: "save_the_date" } });
     let added = 0;
     for (const [k, r] of rowsToAdd.entries()) {
       const inserted = await pool.query(
@@ -1425,7 +1464,7 @@ export async function buildApp() {
     );
     // Due prodotti: l'invito (si sceglie il template) e il planner (si dà un nome all'evento).
     // pro: invito di un cliente dello studio (si attiva dall'area Pro, non compare tra gli acquisti personali).
-    return rows.map((r) => ({ id: r.id, product: r.draft?.product === "planner" ? "planner" : "invitation", plan: r.draft?.plan === "base" ? "base" : "full", createdAt: r.created_at, statusUrl: r.status_url ?? null, pro: Boolean(r.pro_client_id), eventType: r.draft?.eventType ?? "wedding" }));
+    return rows.map((r) => ({ id: r.id, product: r.draft?.product === "planner" ? "planner" : r.draft?.product === "savethedate" ? "savethedate" : "invitation", plan: r.draft?.plan === "base" ? "base" : "full", createdAt: r.created_at, statusUrl: r.status_url ?? null, pro: Boolean(r.pro_client_id), eventType: r.draft?.eventType ?? "wedding" }));
   });
 
   // Il cliente sceglie il template in galleria: si crea l'invito con quel tema.
@@ -1443,8 +1482,9 @@ export async function buildApp() {
     if (!rows[0] || !rows[0].draft) return reply.code(404).send({ error: "Acquisto non trovato o già attivato" });
     const c = await loadCatalog();
     const model = c.models[0]?.id ?? "";
-    if (!enabledThemes(c, model).some((t) => t.id === themeId)) return reply.code(400).send({ error: "Template non disponibile" });
     const row = rows[0];
+    const kind = row.draft.product === "savethedate" ? "savethedate" : "invitation";
+    if (!enabledThemes(c, model, kind).some((t) => t.id === themeId)) return reply.code(400).send({ error: "Template non disponibile" });
     // Invito base: i template Premium si vedono ma non si scelgono.
     if (row.draft.plan === "base" && c.themes.some((t) => t.manifest.id === themeId && t.premium)) return reply.code(403).send({ error: "Questo template è Premium: non è incluso nell'invito base" });
     const id = await createInvitationFromOrder(

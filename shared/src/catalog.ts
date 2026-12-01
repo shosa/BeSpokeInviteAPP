@@ -127,16 +127,18 @@ export function enabledModels(c: Catalog) {
 
 // Temi attivi che offrono il modello (un tema senza elenco di modelli li offre tutti).
 // Un solo modello: tutti i temi attivi valgono per l'invito, a prescindere dal modello richiesto.
-export function enabledThemes(c: Catalog, _model?: string): ThemeManifest[] {
-  return c.themes.filter((t) => t.enabled).map((t) => t.manifest);
+// Tipo di template: gli elenchi degli inviti mostrano solo i template invito, quelli del Save the date solo i loro.
+export function enabledThemes(c: Catalog, _model?: string, kind: "invitation" | "savethedate" = "invitation"): ThemeManifest[] {
+  return c.themes.filter((t) => t.enabled && (t.manifest.kind ?? "invitation") === kind).map((t) => t.manifest);
 }
 
 // Il modello è unico: qualunque id richiesto restituisce quello attivo.
 export function getModel(c: Catalog, _id?: string) {
   return c.models.find((m) => m.id === MODEL_ID && m.enabled) ?? c.models.find((m) => m.enabled);
 }
-export function getTheme(c: Catalog, id: string, model?: string): ThemeManifest | undefined {
-  return enabledThemes(c, model).find((t) => t.id === id);
+// Un template attivo per id, di qualunque tipo (invito o Save the date).
+export function getTheme(c: Catalog, id: string, _model?: string): ThemeManifest | undefined {
+  return c.themes.find((t) => t.enabled && t.manifest.id === id)?.manifest;
 }
 export function getAddon(c: Catalog, key: string) {
   return c.addons.find((a) => a.key === key && a.enabled);

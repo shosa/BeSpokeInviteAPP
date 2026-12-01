@@ -26,7 +26,7 @@ import {
 } from "@inviteme/shared";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft, CalendarDays, ClipboardCheck, Copy, Eye, ExternalLink, LayoutList, Languages, Link2, Mail, Maximize2, Menu, Minimize2, Monitor, Palette, Music, Redo2, RotateCw, Smartphone, Sparkles, Undo2, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, CalendarHeart, ClipboardCheck, Copy, Eye, ExternalLink, LayoutList, Languages, Link2, Mail, Maximize2, Menu, Minimize2, Monitor, Palette, Music, Redo2, RotateCw, Smartphone, Sparkles, Undo2, Users, X } from "lucide-react";
 import { Canvas } from "./builder/Canvas";
 import { Inspector } from "./builder/Inspector";
 import { AssistantPanel } from "./builder/AssistantPanel";
@@ -90,6 +90,14 @@ const BUILDER_TABS: { id: string; it: string; en: string; type?: string; guests?
   { id: "lingua", it: "Lingue", en: "Languages", icon: Languages },
   { id: "rsvp", it: "RSVP", en: "RSVP", type: "rsvp", icon: ClipboardCheck },
   { id: "ospiti", it: "Ospiti", en: "Guests", guests: true, icon: Users },
+  { id: "link", it: "Link", en: "Custom URL", icon: Link2 },
+];
+// Save the date: una pagina sola. Sezioni: il suo blocco, i dati dell'evento, la musica, le lingue e il link.
+const STD_TABS: { id: string; it: string; en: string; type?: string; guests?: boolean; blocks?: boolean; icon: LucideIcon }[] = [
+  { id: "std", it: "Save the date", en: "Save the date", type: "savethedate", icon: CalendarHeart },
+  { id: "dettagli", it: "Dettagli", en: "Details", icon: CalendarDays },
+  { id: "audio", it: "Audio", en: "Audio", type: "music", icon: Music },
+  { id: "lingua", it: "Lingue", en: "Languages", icon: Languages },
   { id: "link", it: "Link", en: "Custom URL", icon: Link2 },
 ];
 
@@ -204,6 +212,9 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
 
   const model = getModel(catalog, config.model);
   const theme = catalog.themes.find((t) => t.manifest.id === config.themeId)?.manifest;
+  // Save the date: si riconosce dal suo blocco (o dal tipo del template).
+  const isStd = theme?.kind === "savethedate" || config.blocks.some((b) => b.type === "savethedate");
+  const TABS = isStd ? STD_TABS : BUILDER_TABS;
   const features = useMemo(() => new Set(activeFeatures(catalog, config.model, config.addons) as Set<AddonKey>), [catalog, config.model, config.addons]);
   const total = useMemo(() => totalCents(catalog, config.model, config.addons), [catalog, config.model, config.addons]);
   // Quanto è già stato pagato: il prezzo compare dopo l'acquisto solo per le funzioni aggiunte e non ancora pagate.
@@ -212,7 +223,7 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
   const paidTotal = useMemo(() => totalCents(catalog, initial.config.model, initial.purchasedAddons), [catalog, initial.config.model, initial.purchasedAddons]);
   const extra = paidAlready ? total - paidTotal : 0;
   const block = config.blocks.find((b) => b.id === selected) ?? null;
-  const tabDef = BUILDER_TABS.find((t) => t.id === tab);
+  const tabDef = TABS.find((t) => t.id === tab);
   const missingType = tabDef?.type ?? "";
   const tabMissingBlock = !block && !!tabDef?.type && !tabDef.guests && !config.blocks.some((b) => b.type === tabDef.type);
   const title = String(config.event.title ?? "") || L.unnamed;
@@ -684,10 +695,10 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
       <aside className="bl-right" aria-label="Proprietà">
         <div className="bl-tabs-head">
           <span className="bl-kicker">{lang === "en" ? "Invitation sections" : "Sezioni dell'invito"}</span>
-          <h2>{(() => { const t = BUILDER_TABS.find((x) => x.id === tab); return t ? (lang === "en" ? t.en : t.it) : ""; })()}</h2>
+          <h2>{(() => { const t = TABS.find((x) => x.id === tab); return t ? (lang === "en" ? t.en : t.it) : ""; })()}</h2>
         </div>
         <nav className="bl-switcher" role="tablist" aria-label={lang === "en" ? "Sections" : "Sezioni"}>
-          {BUILDER_TABS.map((t) => {
+          {TABS.map((t) => {
             const it = lang !== "en";
             const label = it ? t.it : t.en;
             const on = tab === t.id;

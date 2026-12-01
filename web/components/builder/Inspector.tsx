@@ -1,6 +1,6 @@
 "use client";
 
-import { BLOCK_LABELS, EVENT_FIELDS, EVENT_TYPES, HERO_EVENT_KEYS, blockDef, type BlockDef, type BlockInstance, type Catalog, type EventType, type FieldDef, type FontId, type InviteConfig, type Locale, type RsvpQuestion, LOCALES, LOCALE_INFO } from "@inviteme/shared";
+import { BLOCK_LABELS, blockFields, EVENT_FIELDS, EVENT_TYPES, HERO_EVENT_KEYS, blockDef, type BlockDef, type BlockInstance, type Catalog, type EventType, type FieldDef, type FontId, type InviteConfig, type Locale, type RsvpQuestion, LOCALES, LOCALE_INFO } from "@inviteme/shared";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Ellipsis, Eye, EyeOff, Image as ImageIcon, LayoutGrid, Palette, Shapes, Sparkles, Trash2, Type } from "lucide-react";
@@ -47,7 +47,7 @@ type Item = { field: FieldDef; event: boolean };
 function BlockFields({ p, def, L, tab, setTab }: { p: Props; def: BlockDef; L: ReturnType<typeof ui>["builder"]; tab: TabKey; setTab: (t: TabKey) => void }) {
   const items = useMemo<Item[]>(() => {
     const own = def.fields.map((field) => ({ field, event: false }));
-    const fromEvent = def.type === "hero" ? EVENT_FIELDS.filter((f) => HERO_EVENT_KEYS.includes(f.key)).map((field) => ({ field, event: true })) : [];
+    const fromEvent = def.type === "hero" || def.type === "savethedate" ? EVENT_FIELDS.filter((f) => HERO_EVENT_KEYS.includes(f.key)).map((field) => ({ field, event: true })) : [];
     return [...fromEvent, ...own].sort((a, b) => TAB_ORDER.indexOf(fieldTab(a.field)) - TAB_ORDER.indexOf(fieldTab(b.field)));
   }, [def]);
   const shown = tab === "all" ? items : items.filter((i) => fieldTab(i.field) === tab);
@@ -102,7 +102,7 @@ function BlockFields({ p, def, L, tab, setTab }: { p: Props; def: BlockDef; L: R
           ) : (
             <FieldEditor
               key={f.key}
-              copy={(k, l) => fieldCopy(def.type, k, l, p.lang ?? "it")}
+              copy={(k, l) => (p.lang === "en" ? def.fields.find((f) => f.key === k)?.labelEn : undefined) ?? fieldCopy(def.type, k, l, p.lang ?? "it")}
               standard={L.standardStyle}
               field={f}
               value={templateValue(p, def, f.key)}
@@ -164,7 +164,11 @@ export function Inspector(p: Props) {
     const def = blockDef(p.block.type);
     if (!def) return null;
     // Con il filmato del tema la busta non ha colori né sigillo né filmato propri: restano le scritte e il comportamento al tocco.
-    const fieldsDef = p.block.type === "cover" && p.videoEnvelope ? { ...def, fields: def.fields.filter((f) => !VIDEO_BUSTA_HIDDEN.includes(f.key)) } : def;
+    // Save the date: ai campi del motore si aggiungono quelli che il template dichiara (letti dal manifest).
+    const themeManifest = p.catalog.themes.find((x) => x.manifest.id === p.config.themeId)?.manifest;
+    const fieldsDef = p.block.type === "cover" && p.videoEnvelope
+      ? { ...def, fields: def.fields.filter((f) => !VIDEO_BUSTA_HIDDEN.includes(f.key)) }
+      : p.block.type === "savethedate" ? { ...def, fields: blockFields(def.type, themeManifest) } : def;
     return (
       <div className="bl-inspector">
         {p.onBack && (

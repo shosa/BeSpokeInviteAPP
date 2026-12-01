@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { BLOCKS, formatPrice, getAddon, getModel, type AddonKey, type BlockType, type Catalog, type InviteConfig } from "@inviteme/shared";
+import { BLOCKS, blockAllowed, formatPrice, getAddon, getModel, type AddonKey, type BlockType, type Catalog, type InviteConfig } from "@inviteme/shared";
 import { ui, type Lang } from "@/lib/ui";
 import { blockCopy, blockDescCopy } from "@/lib/catalogCopy";
 import { BlockIcon } from "@/lib/blockIcons";
@@ -46,7 +46,7 @@ export function AddBlockDialog(p: Props) {
         </header>
 
         <ul className="bl-cards">
-          {BLOCKS.map((def) => {
+          {BLOCKS.filter((def) => blockAllowed(def.type, p.config.blocks.some((b) => b.type === "savethedate") ? "savethedate" : "invitation")).map((def) => {
             const feature = def.feature;
             const locked = !!feature && !p.features.has(feature);
             const taken = !!def.unique && p.present.has(def.type);

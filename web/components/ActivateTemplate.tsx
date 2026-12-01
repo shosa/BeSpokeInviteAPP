@@ -113,7 +113,7 @@ export function ActivateTemplate({ orderId, templates, locked = [], categories =
                     onClick={() => { if (!isLocked) setThemeId(x.id); }}
                   >
                     <span className="act-grid-phone" style={{ background: x.themeColor }}>
-                      {x.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(x.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" draggable={false} />}
+                      {(x.envelope?.poster || x.kind === "savethedate") && <img src={`/api/themes/${encodeURIComponent(x.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" draggable={false} />}
                       {isLocked && <span className="act-grid-badge"><Lock size={13} aria-hidden="true" /> Premium</span>}
                       {on && <span className="act-grid-badge is-on"><Check size={13} aria-hidden="true" /> {t("Scelto", "Chosen")}</span>}
                     </span>

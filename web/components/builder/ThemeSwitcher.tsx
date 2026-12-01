@@ -19,7 +19,9 @@ export function ThemeSwitcher({ invitationId, config, catalog, locked, lang, onC
   onConfirm: (themeId: string) => Promise<string | null>; // null = fatto, altrimenti il messaggio d'errore
 }) {
   const t = (it: string, en: string) => (lang === "en" ? en : it);
-  const themes = useMemo(() => enabledThemes(catalog), [catalog]);
+  // Stesso tipo di template: un Save the date cambia solo tra template Save the date.
+  const kind = config.blocks.some((b) => b.type === "savethedate") ? "savethedate" : "invitation";
+  const themes = useMemo(() => enabledThemes(catalog, undefined, kind), [catalog, kind]);
   const [category, setCategory] = useState("");
   const categories = useMemo(() => catalog.categories.filter((c) => catalog.themes.some((x) => x.enabled && x.categories?.includes(c.id))), [catalog]);
   const visible = useMemo(() => {
@@ -122,7 +124,7 @@ export function ThemeSwitcher({ invitationId, config, catalog, locked, lang, onC
                     onClick={() => setPicked(m)}
                   >
                     <span className="tsw-thumb" style={{ background: m.themeColor }}>
-                      {m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" />}
+                      {(m.envelope?.poster || m.kind === "savethedate") && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" />}
                       {current && <span className="tsw-badge"><Check size={13} aria-hidden="true" /> {t("Attuale", "Current")}</span>}
                       {isLocked && <span className="tsw-badge is-lock"><Lock size={13} aria-hidden="true" /> Premium</span>}
                     </span>

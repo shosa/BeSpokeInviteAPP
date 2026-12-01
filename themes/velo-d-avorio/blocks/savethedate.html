@@ -1,0 +1,29 @@
+<section class="sec std" data-tone="{{tone}}"{{#florals}} data-florals{{/florals}}{{#accent}} style="--accent:{{accent}}"{{/accent}}>
+  {{#bgVideo}}<video class="std-bg" autoplay muted loop playsinline disablepictureinpicture src="{{bgVideo}}" aria-hidden="true"></video>{{/bgVideo}}
+  {{^bgVideo}}{{#bgPhoto}}<img class="std-bg" src="{{bgPhoto}}" alt="" aria-hidden="true">{{/bgPhoto}}{{/bgVideo}}
+  <div class="std-corner std-corner-tl" aria-hidden="true"></div>
+  <div class="std-corner std-corner-br" aria-hidden="true"></div>
+  <div class="std-inner">
+    {{#kicker}}<p class="std-kicker" data-anim="fadein" style="--d:.1s">{{kicker}}</p>{{/kicker}}
+    {{#photo}}<figure class="std-photo" data-anim="zoomin" style="--d:.2s"><img src="{{photo}}" alt=""></figure>{{/photo}}
+    <h1 class="std-names" data-anim="fadeinup" style="--d:.35s">{{title}}</h1>
+    <div class="std-rule" aria-hidden="true"></div>
+    {{#date.long}}<p class="std-date" data-anim="fadeinup" style="--d:.5s">{{date.weekday}} · {{date.long}}</p>{{/date.long}}
+    {{#place}}<p class="std-place" data-anim="fadein" style="--d:.6s">{{place}}</p>{{/place}}
+    {{#phrase}}<p class="std-phrase" data-anim="fadein" style="--d:.7s">{{phrase}}</p>{{/phrase}}
+    {{#showCountdown}}
+    <div class="std-countdown" data-countdown="{{eventDate}}T{{eventTime}}" aria-label="{{t.countdownAria}}" data-anim="fadeinup" style="--d:.8s">
+      <div data-cd-block="days"><span data-cd="days">00</span><small>{{t.days}}</small></div>
+      <div data-cd-block="hours"><span data-cd="hours">00</span><small>{{t.hours}}</small></div>
+      <div data-cd-block="minutes"><span data-cd="minutes">00</span><small>{{t.minutes}}</small></div>
+      <div data-cd-block="seconds"><span data-cd="seconds">00</span><small>{{t.seconds}}</small></div>
+    </div>
+    {{/showCountdown}}
+    {{#showCalendar}}{{#calendar}}
+    <div class="std-calendar" data-anim="fadein" style="--d:.95s">
+      <a class="std-btn" href="{{calendar.ics}}" download>{{calendarLabel}}</a>
+      <a class="std-link" href="{{calendar.google}}" target="_blank" rel="noopener">Google Calendar</a>
+    </div>
+    {{/calendar}}{{/showCalendar}}
+  </div>
+</section>

@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import {
   ADDON_KEYS,
   BLOCKS,
+  blockAllowed,
   BLOCK_TYPES,
   BLOCK_VARIANTS,
   defaultConfig,
@@ -202,9 +203,12 @@ export function sampleConfig(manifest: ThemeManifest, lang: "it" | "en" = "it", 
   const swap: Record<string, string> = (manifest.demo as { blockSwap?: Record<string, string> }).blockSwap ?? {};
   // Il blocco Data compare solo dove il template lo sceglie con lo scambio: mai insieme alla data da grattare.
   const dropped = new Set<string>(["date", ...Object.values(swap)]);
-  config.blocks = BLOCKS.filter((def) => !dropped.has(def.type)).map((def) => {
+  // Save the date: solo il suo blocco (con i valori di partenza dei campi del template) e la musica.
+  const kind = manifest.kind ?? "invitation";
+  const themeDefaults = Object.fromEntries((manifest.fields ?? []).map((f) => [f.key, f.default ?? ""]));
+  config.blocks = BLOCKS.filter((def) => blockAllowed(def.type, kind) && !dropped.has(def.type)).map((def) => {
     const type = (swap[def.type] ?? def.type) as BlockType;
-    const generated = sampleProps(type, sample, lang) ?? {};
+    const generated = { ...(type === "savethedate" ? themeDefaults : {}), ...(sampleProps(type, sample, lang) ?? {}) };
     return {
       id: `demo-${type}`,
       type,

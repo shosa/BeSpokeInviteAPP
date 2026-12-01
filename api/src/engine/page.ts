@@ -214,6 +214,7 @@ function pageGlobals(input: PageInput): Record<string, unknown> {
     rsvpQuestions: config.rsvpQuestions.map((q) => questionView(q, config.locale)),
     date: dateView(String(config.event.eventDate ?? ""), config.locale),
     monogram: monogram(String(config.event.title ?? "")),
+    calendar: calendarLinks(config, slug),
     theme: { id: m.id, name: m.name, description: m.description, themeColor: m.themeColor },
     slug,
     locale: config.locale,
@@ -623,4 +624,27 @@ b.addEventListener('click',function(e){e.stopPropagation();set(m.hidden);});
 document.addEventListener('click',function(e){if(!w.contains(e.target))set(false);});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){set(false);b.focus();}});})();
 </script>`;
+}
+
+// «Aggiungi al calendario»: file .ics (Apple, Outlook, Android) e link di Google Calendar, dai dati dell'evento.
+// Con l'ora: evento di tre ore nel fuso di Roma; senza: tutto il giorno.
+function calendarLinks(config: InviteConfig, slug: string): { ics: string; google: string } | null {
+  const date = String(config.event.eventDate ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const time = String(config.event.eventTime ?? "");
+  const d = date.replace(/-/g, "");
+  let dates: string;
+  if (/^\d{2}:\d{2}$/.test(time)) {
+    const [h, m] = time.split(":").map(Number);
+    const end = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), h! + 3, m!));
+    const pad = (n: number) => String(n).padStart(2, "0");
+    dates = `${d}T${time.replace(":", "")}00/${end.getUTCFullYear()}${pad(end.getUTCMonth() + 1)}${pad(end.getUTCDate())}T${pad(end.getUTCHours())}${pad(end.getUTCMinutes())}00`;
+  } else {
+    const next = new Date(`${date}T12:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    dates = `${d}/${next.toISOString().slice(0, 10).replace(/-/g, "")}`;
+  }
+  const where = String(config.event.address || config.event.venue || "");
+  const q = new URLSearchParams({ action: "TEMPLATE", text: String(config.event.title ?? ""), dates, ctz: "Europe/Rome", ...(where ? { location: where } : {}) });
+  return { ics: `/api/public/invitations/${encodeURIComponent(slug)}/calendar.ics`, google: `https://calendar.google.com/calendar/render?${q.toString()}` };
 }

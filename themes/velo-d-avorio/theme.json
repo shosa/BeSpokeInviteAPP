@@ -1,0 +1,76 @@
+{
+  "engine": 2,
+  "kind": "savethedate",
+  "id": "velo-d-avorio",
+  "name": "Velo d'Avorio",
+  "nameEn": "Ivory Veil",
+  "description": "Save the date su carta avorio: la vostra foto in una cornice con i fiori agli angoli, i nomi in corsivo, la data, il conto alla rovescia e «Aggiungi al calendario».",
+  "descriptionEn": "A save the date on ivory paper: your photo in a frame with florals in the corners, names in script, the date, a countdown and «Add to calendar».",
+  "models": [],
+  "themeColor": "#f6f3f0",
+  "fonts": [
+    "https://fonts.googleapis.com/css2?family=Cormorant+Infant:wght@400;500;600&family=Parisienne&family=Montserrat:wght@400;500&display=swap"
+  ],
+  "fixedDemo": true,
+  "fields": [
+    {
+      "key": "tone",
+      "label": "Tinta della carta",
+      "labelEn": "Paper tone",
+      "type": "choice",
+      "group": "Stile",
+      "default": "ivory",
+      "options": [
+        {
+          "value": "ivory",
+          "label": "Avorio"
+        },
+        {
+          "value": "blush",
+          "label": "Cipria"
+        },
+        {
+          "value": "sage",
+          "label": "Salvia"
+        }
+      ]
+    },
+    {
+      "key": "florals",
+      "label": "Fiori agli angoli",
+      "labelEn": "Florals in the corners",
+      "type": "toggle",
+      "group": "Stile",
+      "default": true
+    },
+    {
+      "key": "accent",
+      "label": "Colore d'accento",
+      "labelEn": "Accent colour",
+      "type": "color",
+      "group": "Stile",
+      "default": ""
+    }
+  ],
+  "demo": {
+    "event": {
+      "title": "Giulia & Matteo",
+      "eventDate": "2027-06-12",
+      "eventTime": "17:00",
+      "venue": "Villa delle Rose Bianche",
+      "address": "Via Regina 21, Cernobbio (Como)"
+    },
+    "savethedate": {
+      "kicker": "Save the date",
+      "phrase": "Tenetevi liberi: il nostro sì sul lago, con le persone che amiamo",
+      "place": "Lago di Como",
+      "photo": "assets/coppia.jpg"
+    }
+  },
+  "demoEn": {
+    "savethedate": {
+      "phrase": "Keep the date free: our yes by the lake, with the people we love",
+      "place": "Lake Como"
+    }
+  }
+}

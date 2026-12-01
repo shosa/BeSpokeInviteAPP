@@ -80,9 +80,23 @@
     }
 
     if (!overlay) {
-      // nessuna busta: l'invito è subito visibile; la musica resta al pulsante
+      // nessuna busta (es. Save the date): la pagina è subito visibile. La musica parte al primo tocco sulla pagina
+      // (i browser non la avviano da soli), tranne il tocco sul pulsante della musica, che fa da sé.
       playZones();
       startObserving();
+      if (music) {
+        var first = function (e) {
+          ['pointerdown', 'keydown'].forEach(function (ev) { document.removeEventListener(ev, first); });
+          if (toggle && e && e.target && toggle.contains(e.target)) return;
+          if (!music.paused || userPaused) return;
+          music.volume = VOLUME;
+          var r = music.play();
+          if (r && r.catch) r.catch(function () {});
+        };
+        ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, first, { passive: true }); });
+      }
+      if (toggle) { toggle.style.visibility = 'visible'; toggle.style.opacity = '1'; }
+      wireToggle();
       return;
     }
     document.body.classList.add('is-locked');
@@ -254,6 +268,8 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); unlockAudio(); open(); }
     });
 
+    wireToggle();
+    function wireToggle() {
     if (toggle && music) {
       toggle.addEventListener('click', function () {
         if (music.paused) {
@@ -276,6 +292,7 @@
       music.addEventListener('play', syncIcons);
       music.addEventListener('pause', syncIcons);
       syncIcons();
+    }
     }
 
     // Rete di sicurezza: se qualcosa si inceppa, la pagina resta leggibile

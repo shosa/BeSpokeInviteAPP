@@ -63,6 +63,12 @@ export function applySetup(config: InviteConfig, input: SetupInput): InviteConfi
   let blocks: BlockInstance[] = JSON.parse(JSON.stringify(config.blocks ?? []));
   const event = { ...(config.event ?? {}), title: input.title, eventDate: input.eventDate, venue: input.venue, address: input.address };
 
+  // Save the date: un solo blocco; il luogo va nella sua riga «luogo», niente altri blocchi.
+  const std = blocks.find((b) => b.type === "savethedate");
+  if (std) {
+    std.props = { ...std.props, place: input.venue || "" };
+    return { ...config, event, blocks, rsvpQuestions: [] };
+  }
   if (input.venue) ensure(blocks, "venue", locale).props.venue = input.venue;
   else blocks = without(blocks, "venue");
 

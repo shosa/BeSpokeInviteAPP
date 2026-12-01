@@ -160,12 +160,14 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const drafts = rows.filter((r) => r.status !== "paid");
   const pendingInv = pending.filter((p) => p.product === "invitation");
   const pendingPlan = pending.filter((p) => p.product === "planner");
+  const pendingStd = pending.filter((p) => p.product === "savethedate");
+  const en = lang === "en";
 
   const thumb = (r: Row, cls: string) => {
     const m = themeOf(r.themeId);
     return (
       <span className={cls} style={{ background: m?.themeColor ?? "#efe6d6" }} aria-hidden="true">
-        {m?.envelope?.poster ? <img src={`/api/themes/${encodeURIComponent(r.themeId)}/cover.jpg`} alt="" loading="lazy" /> : null}
+        {m?.envelope?.poster || m?.kind === "savethedate" ? <img src={`/api/themes/${encodeURIComponent(r.themeId)}/cover.jpg`} alt="" loading="lazy" /> : null}
       </span>
     );
   };
@@ -208,6 +210,17 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                   </div>
                 </article>
               )}
+              {pendingStd.length > 0 && (
+                <article className="acx-ticket is-inv">
+                  <div className="acx-env" aria-hidden="true"><span className="acx-env-back" /><span className="acx-env-front"><span className="acx-env-flap" /><span className="acx-env-seal">S</span></span></div>
+                  <div className="acx-ticket-text">
+                    <span className="acx-tag">Save the date</span>
+                    <h2>{en ? (pendingStd.length === 1 ? "A save the date to create" : `${pendingStd.length} save the dates to create`) : pendingStd.length === 1 ? "Un Save the date da creare" : `${pendingStd.length} Save the date da creare`}</h2>
+                    <p>{en ? "A single animated page with your photo, names, date and countdown, to send before the invitation." : "Una pagina animata con la vostra foto, i nomi, la data e il conto alla rovescia, da mandare prima dell'invito."}</p>
+                    <a className="acx-cta is-gold" href={`/account/attiva/${encodeURIComponent(pendingStd[0].id)}`}>{en ? "Create the save the date" : "Crea il Save the date"}</a>
+                  </div>
+                </article>
+              )}
               {pendingPlan.length > 0 && (
                 <article className="acx-ticket is-plan">
                   <div className="acx-book" aria-hidden="true"><span className="acx-book-cover" /><span className="acx-book-page"><i /><i /><i /><i /></span><span className="acx-book-ribbon" /></div>
@@ -235,7 +248,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                   <article key={r.id} className="acx-inv">
                     {thumb(r, "acx-thumb")}
                     <div className="acx-inv-body">
-                      <div className="acx-inv-top"><span className="acx-live"><i />{c.online}</span><span className="acx-theme">{(() => { const th = themeOf(r.themeId); return th ? themeCopy(th, lang) : ""; })()}</span></div>
+                      <div className="acx-inv-top"><span className="acx-live"><i />{c.online}</span><span className="acx-theme">{(() => { const th = themeOf(r.themeId); return th ? `${th.kind === "savethedate" ? "Save the date · " : ""}${themeCopy(th, lang)}` : ""; })()}</span></div>
                       <h4>{r.title}</h4>
                       <p className="acx-when">{when(r.eventDate)}</p>
                       <p className="acx-meta">{c.stats(r.views, r.rsvps)}</p>

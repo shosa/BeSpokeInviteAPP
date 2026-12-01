@@ -2,7 +2,7 @@ import { EVENT_TYPES, activeFeatures, enabledModels, enabledThemes, getModel, ge
 import type { AddonKey } from "./addons";
 import { sanitizeValues } from "./engine/values";
 import { sanitizeQuestions, type RsvpQuestion, type ThemeManifest } from "./engine/manifest";
-import { BLOCK_TYPES, EVENT_DEFAULTS, EVENT_FIELDS, HERO_EVENT_KEYS, blockDef, defaultBlocks, makeBlock, newBlockId, templateBlocks, type BlockInstance, type BlockType } from "./blocks";
+import { BLOCK_TYPES, EVENT_DEFAULTS, EVENT_FIELDS, HERO_EVENT_KEYS, blockAllowed, blockDef, blockFields, defaultBlocks, makeBlock, newBlockId, templateBlocks, type BlockInstance, type BlockType } from "./blocks";
 import { sanitizeFontMap } from "./fonts";
 import { cleanExtraLocales, isLocale, type Locale } from "./locales";
 
@@ -150,7 +150,9 @@ export function sanitizeConfig(c: Catalog, input: unknown): InviteConfig | null 
   const models = enabledModels(c);
   if (models.length === 0) return null;
   const model = getModel(c, String(x.model)) ? String(x.model) : models[0].id;
-  const theme = getTheme(c, String(x.themeId), model) ?? enabledThemes(c, model)[0];
+  // Save the date: si riconosce dal suo blocco. Se il template non c'è più, si ripiega su uno dello stesso tipo.
+  const kind = Array.isArray(x.blocks) && x.blocks.some((b) => b && typeof b === "object" && (b as { type?: unknown }).type === "savethedate") ? "savethedate" : "invitation";
+  const theme = getTheme(c, String(x.themeId), model) ?? enabledThemes(c, model, kind)[0];
   if (!theme) return null;
 
   const options = getModel(c, model)?.options ?? [];
@@ -160,7 +162,7 @@ export function sanitizeConfig(c: Catalog, input: unknown): InviteConfig | null 
   const features = activeFeatures(c, model, selected);
   const eventType = EVENT_TYPES.some((e) => e.id === x.eventType) ? (x.eventType as EventType) : "wedding";
 
-  const blocks = sanitizeBlocks(x.blocks, features);
+  const blocks = sanitizeBlocks(x.blocks, features, theme);
   const hasForm = blocks.some((b) => b.type === "rsvp") && features.has("rsvp");
   const questions = hasForm ? sanitizeQuestions(x.rsvpQuestions, "rsvpQuestions") : [];
 
@@ -178,7 +180,8 @@ export function sanitizeConfig(c: Catalog, input: unknown): InviteConfig | null 
 }
 
 // Blocchi: solo tipi noti, funzioni acquistate, blocchi unici, proprietà ripulite, al massimo MAX_BLOCKS.
-export function sanitizeBlocks(input: unknown, features: ReadonlySet<AddonKey>): BlockInstance[] {
+export function sanitizeBlocks(input: unknown, features: ReadonlySet<AddonKey>, theme?: ThemeManifest | null): BlockInstance[] {
+  const kind = theme?.kind ?? "invitation";
   if (!Array.isArray(input)) return [];
   const out: BlockInstance[] = [];
   const seen = new Set<string>();
@@ -188,18 +191,20 @@ export function sanitizeBlocks(input: unknown, features: ReadonlySet<AddonKey>):
     const type = (BLOCK_TYPES as readonly string[]).includes(String(y.type)) ? (y.type as BlockType) : null;
     const def = type ? blockDef(type) : undefined;
     if (!def || !type) continue;
+    if (theme && !blockAllowed(type, kind)) continue;
     if (def.feature && !features.has(def.feature)) continue;
+    const fields = blockFields(type, theme);
     if (def.unique && seen.has(type)) continue;
     seen.add(type);
     const id = typeof y.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(y.id) ? y.id : newBlockId();
     // Font scelti per i singoli testi del blocco: solo i campi di testo (e i titoli dell'evento nell'intestazione).
-    const textKeys = [...def.fields.filter((f) => f.type === "text" || f.type === "longtext").map((f) => f.key), ...(type === "hero" ? HERO_EVENT_KEYS : [])];
+    const textKeys = [...fields.filter((f) => f.type === "text" || f.type === "longtext").map((f) => f.key), ...(type === "hero" || type === "savethedate" ? HERO_EVENT_KEYS : [])];
     const fonts = sanitizeFontMap(textKeys, (y.props as Record<string, unknown> | null | undefined)?.fonts);
     out.push({
       id,
       type,
       hidden: y.hidden === true,
-      props: { ...sanitizeValues(def.fields, y.props, features), ...(fonts ? { fonts } : {}) },
+      props: { ...sanitizeValues(fields, y.props, features), ...(fonts ? { fonts } : {}) },
     });
   }
   return out;

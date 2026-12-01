@@ -46,7 +46,9 @@ export default async function Activate({ params }: { params: Promise<{ id: strin
     );
   }
   const catalog = await apiPublic<{ themes?: { enabled: boolean; premium?: boolean; categories?: string[]; manifest: ThemeManifest }[]; categories?: TemplateCategory[] }>("/api/catalog");
-  const enabled = (catalog?.themes ?? []).filter((t) => t.enabled);
+  // Template del tipo acquistato: Save the date o invito.
+  const isStd = item.product === "savethedate";
+  const enabled = (catalog?.themes ?? []).filter((t) => t.enabled && (t.manifest.kind === "savethedate") === isStd);
   // Invito base: i template Premium restano visibili, in fondo e con il lucchetto.
   const basic = item.plan === "base";
   const templates = (basic ? [...enabled.filter((t) => !t.premium), ...enabled.filter((t) => t.premium)] : enabled).map((t) => t.manifest);
@@ -65,11 +67,11 @@ export default async function Activate({ params }: { params: Promise<{ id: strin
           <li className="is-on"><span>2</span>{isEn ? "Template" : "Template"}</li>
           <li><span>3</span>{isEn ? "Build and publish" : "Personalizza e pubblica"}</li>
         </ol>
-        <h1>{isEn ? "Choose your template" : "Scegli il tuo template"}</h1>
+        <h1>{isStd ? (isEn ? "Choose your save the date" : "Scegli il tuo Save the date") : isEn ? "Choose your template" : "Scegli il tuo template"}</h1>
         <p className="lede">
           {isEn
-            ? "Browse the templates and open the preview, with or without the envelope. Your invitation starts from the one you choose."
-            : "Sfoglia i template e apri l'anteprima, con o senza busta. Il tuo invito parte da quello che scegli."}
+            ? isStd ? "A single animated page with your photo, names, date and countdown, to send before the invitation. Choose the style." : "Browse the templates and open the preview, with or without the envelope. Your invitation starts from the one you choose."
+            : isStd ? "Una pagina sola, animata, con la vostra foto, i nomi, la data e il conto alla rovescia, da mandare prima dell'invito. Scegliete lo stile." : "Sfoglia i template e apri l'anteprima, con o senza busta. Il tuo invito parte da quello che scegli."}
         </p>
         {basic && (
           <p className="act-basic">

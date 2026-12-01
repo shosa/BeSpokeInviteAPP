@@ -109,7 +109,8 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     const b = (req.body ?? {}) as { product?: unknown; qty?: unknown; reason?: unknown; notify?: unknown };
     // invitation: Invito VIP (tutti i template, include il planner); premium: Invito Premium (tutti i template, senza
     // planner; solo dalla console); basic: invito base (solo template non Premium, senza planner); planner: solo il planner.
-    const product = b.product === "planner" || b.product === "basic" || b.product === "premium" ? b.product : "invitation";
+    // savethedate: solo il Save the date. L'Invito VIP (invitation) lo include.
+    const product = b.product === "planner" || b.product === "basic" || b.product === "premium" || b.product === "savethedate" ? b.product : "invitation";
     const qty = Math.max(1, Math.min(10, Math.round(Number(b.qty) || 1)));
     const reason = (GRANT_REASONS as readonly string[]).includes(String(b.reason)) ? String(b.reason) : "omaggio";
     const { rows: users } = await pool.query("SELECT id, email FROM users WHERE id = $1", [req.params.id]);
@@ -118,7 +119,8 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     const invitationDraft = { model: "invitation-rsvp", themeId: "", eventType: "wedding", addons: [], tier: "rsvp", manual, ...(product === "basic" ? { plan: "base" } : product === "premium" ? { plan: "premium" } : {}) };
     const rows: Record<string, unknown>[] = [];
     for (let n = 0; n < qty; n++) {
-      if (product !== "planner") rows.push(invitationDraft);
+      if (product !== "planner" && product !== "savethedate") rows.push(invitationDraft);
+      if (product === "invitation" || product === "savethedate") rows.push({ product: "savethedate", model: "invitation-rsvp", themeId: "", eventType: "wedding", addons: [], tier: "save_the_date", manual });
       if (product === "planner" || product === "invitation") rows.push({ product: "planner", manual });
     }
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
