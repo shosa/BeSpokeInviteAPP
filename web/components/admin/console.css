@@ -760,3 +760,40 @@ span.adm-pill.is-live { align-items: center; padding-left: 9px; }
 .ord-part-head b { font-weight: 600; font-size: 14px; }
 .ord-part .ac-meta { margin: 0; }
 .ord-part .ac-order-acts { margin-top: 2px; }
+
+/* ───────────── Assistente della console: pulsante flottante e chat ───────────── */
+.aga-fab { position: fixed; right: 20px; bottom: 20px; z-index: 900; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #e0b56b 0%, #c4893a 100%); color: #fff; font: 600 13px/1 var(--font-text), sans-serif; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 0 18px 32px -14px rgba(138, 100, 39, 0.75); cursor: pointer; }
+.aga-fab:hover { filter: brightness(1.05); }
+.aga { position: fixed; right: 20px; bottom: 20px; z-index: 900; display: flex; flex-direction: column; width: min(440px, calc(100vw - 40px)); height: min(680px, calc(100dvh - 40px)); border: 1px solid var(--line); border-radius: 22px; background: var(--paper-light); box-shadow: 0 30px 70px -30px rgba(43, 35, 32, 0.55); overflow: hidden; }
+.aga-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+.aga-head > div { display: flex; align-items: center; gap: 6px; }
+.aga-title { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display), Georgia, serif; font-size: 18px; color: var(--ink); }
+.aga-title svg { color: #c4893a; }
+.aga-link { border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
+.aga-x { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
+.aga-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+.aga-empty { display: grid; gap: 8px; color: var(--ink-soft); font-size: 14px; }
+.aga-empty p { margin: 0 0 4px; }
+.aga-chip { justify-self: start; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.aga-chip:hover { border-color: var(--ink); }
+.aga-row { display: flex; }
+.aga-row.is-me { justify-content: flex-end; }
+.aga-bubble { max-width: 88%; padding: 10px 13px; border-radius: 16px; background: #fff; border: 1px solid var(--line-soft); color: var(--ink); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.aga-row.is-me .aga-bubble { background: #5a1b23; border-color: #5a1b23; color: #fff; }
+.aga-tool { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--paper-deep); color: var(--ink-soft); font-size: 12px; }
+.aga-thinking { animation: agaPulse 1.2s ease-in-out infinite; }
+@keyframes agaPulse { 50% { opacity: 0.5; } }
+.aga-confirm { display: grid; gap: 8px; padding: 12px; border: 1px solid #e9c98c; border-radius: 16px; background: #fff8ea; }
+.aga-confirm-title { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.aga-confirm code { display: block; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.04); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; }
+.aga-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.aga-confirm-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.aga-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
+.aga-input textarea { flex: 1; min-height: 44px; max-height: 140px; resize: none; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+.aga-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #5a1b23; color: #fff; cursor: pointer; }
+.aga-send:disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 720px) {
+  .aga-fab { bottom: calc(84px + env(safe-area-inset-bottom)); right: 14px; }
+  .aga { inset: 0; width: 100%; height: 100dvh; border-radius: 0; border: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .aga-thinking { animation: none; } }

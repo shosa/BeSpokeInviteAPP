@@ -5,6 +5,7 @@ import type { Catalog } from "@inviteme/shared";
 import { ThemesAdmin } from "./ThemesAdmin";
 import { AdminInvitations } from "./admin/AdminInvitations";
 import { AdminMedia } from "./admin/AdminMedia";
+import { AdminAgent } from "./admin/AdminAgent";
 import { AdminMail } from "./admin/AdminMail";
 import { AdminAssistant } from "./admin/AdminAssistant";
 import type { Go, ShopifyState, Tab } from "./admin/types";
@@ -212,6 +213,7 @@ export function AdminConsole() {
         </div>
       )}
       {searching && <CommandPalette go={go} onClose={() => setSearching(false)} />}
+      <AdminAgent />
     </main>
   );
 }

@@ -53,6 +53,7 @@ import { invalidateCatalog, loadCatalog, loadFullCatalog, reloadThemes, saveCata
 import { previewShell } from "./engine/previewShell";
 import { SHOWCASE_SLUG_PREFIX, isShowcaseKey, showcaseConfig, showcaseThemeId } from "./showcase";
 import { translateConfig, type TranslationMemory } from "./translate";
+import { registerAdminAgent, type RouteInfo } from "./adminAgent";
 import { renderInvitePage } from "./engine/page";
 import { RUNTIME_PATH, THEMES_DIR, sampleConfig } from "./engine/themes";
 import { installThemeZip, removeThemeDir, ThemeUploadError } from "./themeUpload";
@@ -125,6 +126,11 @@ const NOT_FOUND_PAGE = `<!doctype html><html lang="it"><head><meta charset="utf-
 
 export async function buildApp() {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" }, bodyLimit: 12 * 1024 * 1024 });
+  // Elenco delle rotte registrate: l'agente della console lo usa come mappa delle operazioni possibili.
+  const routeList: RouteInfo[] = [];
+  app.addHook("onRoute", (r) => {
+    for (const m of Array.isArray(r.method) ? r.method : [r.method]) routeList.push({ method: String(m), url: r.url });
+  });
   // Errori interni (5xx): nei log il dettaglio, al cliente in produzione solo un messaggio generico (il testo di
   // PostgreSQL o di una libreria può rivelare tabelle, colonne o percorsi). Gli errori 4xx restano come prima.
   app.setErrorHandler((err: Error & { statusCode?: number; code?: string }, req, reply) => {
@@ -1945,6 +1951,7 @@ export async function buildApp() {
     enabledThemeIds: async () => (await loadCatalog()).themes.map((t) => ({ id: t.manifest.id, name: t.manifest.name, enabled: t.enabled })),
   });
   registerAdminMedia(app, requireAdmin);
+  registerAdminAgent(app, requireAdmin, routeList);
   return app;
 }
 
