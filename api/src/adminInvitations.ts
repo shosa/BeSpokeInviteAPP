@@ -30,7 +30,7 @@ export function mediaNames(value: unknown, out = new Set<string>()): Set<string>
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 export function registerAdminInvitations(app: FastifyInstance, requireAdmin: Guard) {
-  app.get<{ Querystring: { q?: string; status?: string; model?: string; theme?: string; user?: string; offset?: string; activity?: string } }>(
+  app.get<{ Querystring: { q?: string; status?: string; model?: string; theme?: string; user?: string; offset?: string; activity?: string; tier?: string } }>(
     "/api/admin/invitations",
     async (req, reply) => {
       if (!(await requireAdmin(req, reply))) return;
@@ -47,6 +47,9 @@ export function registerAdminInvitations(app: FastifyInstance, requireAdmin: Gua
         where.push(`(i.slug ILIKE ${p} OR coalesce(i.config->'event'->>'title', '') ILIKE ${p} OR u.email ILIKE ${p} OR i.id::text ILIKE ${p})`);
       }
       if (f.status === "paid" || f.status === "draft") where.push(`i.status = ${arg(f.status)}`);
+      // Inviti e Save the date sono voci separate della console: ?tier=save_the_date elenca solo i Save the date.
+      if (f.tier === "save_the_date") where.push("i.tier = 'save_the_date'");
+      else where.push("i.tier IS DISTINCT FROM 'save_the_date'");
       if (f.model) where.push(`i.config->>'model' = ${arg(f.model)}`);
       if (f.theme) where.push(`i.config->>'themeId' = ${arg(f.theme)}`);
       if (f.user && UUID.test(f.user)) where.push(`i.user_id = ${arg(f.user)}`);

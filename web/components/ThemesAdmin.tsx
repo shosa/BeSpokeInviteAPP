@@ -15,7 +15,8 @@ import { themeCopy } from "@/lib/catalogCopy";
 // Un tema caricato nasce disattivato: si controlla con l'anteprima e poi si attiva.
 type UploadError = { error?: string; details?: string[]; code?: string };
 
-export function ThemesAdmin({ catalog, onChanged }: { catalog: Catalog; onChanged: () => void }) {
+// kind="savethedate": la stessa gestione per i template Save the date (la console li mostra in una voce a sé).
+export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catalog: Catalog; onChanged: () => void; kind?: "invitation" | "savethedate" }) {
   const lang = useLang();
   const t = (it: string, en: string) => (lang === "en" ? en : it);
   const input = useRef<HTMLInputElement>(null);
@@ -109,10 +110,12 @@ export function ThemesAdmin({ catalog, onChanged }: { catalog: Catalog; onChange
 
   return (
     <>
-      <Fold className="tpl-upload-fold" title={t("Carica un template", "Upload a template")} summary="ZIP">
+      <Fold className="tpl-upload-fold" title={kind === "savethedate" ? t("Carica un template Save the date", "Upload a save the date template") : t("Carica un template", "Upload a template")} summary="ZIP">
       <section className="tpl-upload">
         <div>
-          <p className="hint">{t("Uno ZIP con la cartella del tema: theme.json, theme.css, assets/ e, se servono, blocks/. Il tema viene controllato prima di essere installato in themes/. Formato: docs/TEMI.md, «Esportare lo stile per la console».", "A ZIP with the style folder: theme.json, theme.css, assets/ and, if needed, blocks/. The style is checked before being installed in themes/. Format: docs/TEMI.md, «Esportare lo stile per la console».")}</p>
+          <p className="hint">{kind === "savethedate"
+            ? t("Uno ZIP con la cartella del template: theme.json con \"kind\": \"savethedate\", theme.css, assets/ e blocks/savethedate.html. Viene controllato prima di essere installato. Formato: docs/SAVE-THE-DATE.md, «Esportare il template per la console».", "A ZIP with the template folder: theme.json with \"kind\": \"savethedate\", theme.css, assets/ and blocks/savethedate.html. It's checked before being installed. Format: docs/SAVE-THE-DATE.md, «Esportare il template per la console».")
+            : t("Uno ZIP con la cartella del tema: theme.json, theme.css, assets/ e, se servono, blocks/. Il tema viene controllato prima di essere installato in themes/. Formato: docs/TEMI.md, «Esportare lo stile per la console».", "A ZIP with the style folder: theme.json, theme.css, assets/ and, if needed, blocks/. The style is checked before being installed in themes/. Format: docs/TEMI.md, «Esportare lo stile per la console».")}</p>
         </div>
         <label className={`btn solid${busy ? " is-busy" : ""}`} aria-disabled={busy}>
           {busy ? t("Controllo e installo…", "Checking and installing…") : t("Scegli lo ZIP", "Choose the ZIP")}

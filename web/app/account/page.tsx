@@ -15,7 +15,7 @@ import "./account.css";
 
 export const dynamic = "force-dynamic";
 
-type Row = { id: string; slug: string; status: "draft" | "paid"; published: boolean; title: string; eventDate: string; views: number; rsvps: number; themeId: string; plannerId: string | null };
+type Row = { id: string; slug: string; tier?: string; status: "draft" | "paid"; published: boolean; title: string; eventDate: string; views: number; rsvps: number; themeId: string; plannerId: string | null };
 type PlannerRow = {
   id: string; title: string; eventDate: string; venue: string; budgetCents: number; tasks: number; tasksDone: number; spentCents: number; guests: number;
   invitation: { id: string; title: string; slug: string; published: boolean; themeId: string; themeColor: string; rsvps: number } | null;
@@ -155,6 +155,9 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     apiServer<{ user: { name?: string; email?: string; hasPassword?: boolean; pro?: boolean } | null }>("/api/auth/me").catch(() => ({ user: null })),
   ]);
   const firstName = (me.user?.name ?? "").trim().split(/\s+/)[0] ?? "";
+  // I Save the date hanno una sezione loro, dopo i planner: qui restano solo gli inviti.
+  const stdRows = rows.filter((r) => r.tier === "save_the_date");
+  rows = rows.filter((r) => r.tier !== "save_the_date");
   const online = rows.filter((r) => r.status === "paid" && r.published);
   const prep = rows.filter((r) => r.status === "paid" && !r.published);
   const drafts = rows.filter((r) => r.status !== "paid");
@@ -256,11 +259,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                         ? <a className="acx-chip" href={`/planner/${r.plannerId}`}>{Ico.link}{c.linked}</a>
                         : <a className="acx-soft" href={buyPlannerUrl}>{c.organize}</a>}
                       <div className="acx-actions">
-                        <ShareLinkButton className="acx-cta is-dark" path={`/i/${r.slug}`} title={r.title} label={c.share} copiedLabel={c.copied} />
+                        <ShareLinkButton className="acx-cta is-dark" path={`/${r.tier === "save_the_date" ? "s" : "i"}/${r.slug}`} title={r.title} label={c.share} copiedLabel={c.copied} />
                         {/* Gestione dell'invito (risposte, link, modifiche): casetta con la scritta, non solo un'icona. */}
                         <a className="acx-manage" href={`/inviti/${r.id}/risposte`} title={c.manageHint}>{Ico.replies}<span>{c.manage}</span></a>
-                        <a className="acx-ico" href={`/i/${r.slug}`} target="_blank" rel="noreferrer" aria-label={c.open} title={c.open}>{Ico.open}</a>
-                        <span className="acx-copy"><CopyLink path={`/i/${r.slug}`} lang={lang} /></span>
+                        <a className="acx-ico" href={`/${r.tier === "save_the_date" ? "s" : "i"}/${r.slug}`} target="_blank" rel="noreferrer" aria-label={c.open} title={c.open}>{Ico.open}</a>
+                        <span className="acx-copy"><CopyLink path={`/${r.tier === "save_the_date" ? "s" : "i"}/${r.slug}`} lang={lang} /></span>
                       </div>
                     </div>
                   </article>
@@ -347,6 +350,43 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             </a>
           </div>
         </section>
+
+        {stdRows.length > 0 && (
+          <section className="acx-section is-std" id="save-the-date" aria-label="Save the date">
+            <header className="acx-section-head"><h2>Save the date</h2><span>{en ? (stdRows.length === 1 ? "1 save the date" : `${stdRows.length} save the dates`) : stdRows.length === 1 ? "1 Save the date" : `${stdRows.length} Save the date`}</span></header>
+            <div className="acx-online">
+              {stdRows.map((r) => {
+                const path = `/s/${r.slug}`;
+                return (
+                  <article key={r.id} className="acx-inv">
+                    {thumb(r, "acx-thumb")}
+                    <div className="acx-inv-body">
+                      <div className="acx-inv-top">
+                        {r.published ? <span className="acx-live"><i />{c.online}</span> : <span className="acx-tag">{en ? "Being prepared" : "In preparazione"}</span>}
+                        <span className="acx-theme">{(() => { const th = themeOf(r.themeId); return th ? themeCopy(th, lang) : ""; })()}</span>
+                      </div>
+                      <h4>{r.title}</h4>
+                      <p className="acx-when">{when(r.eventDate)}</p>
+                      {r.published && <p className="acx-meta">{en ? `${r.views} ${r.views === 1 ? "view" : "views"}` : `${r.views} ${r.views === 1 ? "visita" : "visite"}`}</p>}
+                      <div className="acx-actions">
+                        {r.published ? (
+                          <>
+                            <ShareLinkButton className="acx-cta is-dark" path={path} title={r.title} label={c.share} copiedLabel={c.copied} />
+                            <a className="acx-manage" href={`/save-the-date/${r.id}`}>{Ico.replies}<span>{c.manage}</span></a>
+                            <a className="acx-ico" href={path} target="_blank" rel="noreferrer" aria-label={c.open} title={c.open}>{Ico.open}</a>
+                            <span className="acx-copy"><CopyLink path={path} lang={lang} /></span>
+                          </>
+                        ) : (
+                          <a className="acx-cta is-dark" href={`/editor/${r.id}`}>{en ? "Continue" : "Continua"}</a>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </main>
     </>
   );

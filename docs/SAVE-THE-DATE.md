@@ -122,7 +122,38 @@ npm run validate-theme -w @inviteme/api -- themes/<id>
 npm run preview-theme -w @inviteme/api -- --theme <id>
 ```
 
-Poi, nella console: carica lo ZIP, apri l'anteprima, attiva il template. Assegna a un cliente di prova un **Save the date** (scheda cliente → «Assegna un acquisto»), attivalo scegliendo il tuo template, compila il wizard (lingua, nomi, data, luogo), prova nel builder ogni campo, svuota i testi, cambia foto e colori, pubblica e apri il link su telefono: conto alla rovescia che scorre, «Aggiungi al calendario» che scarica l'evento, musica al primo tocco.
+Poi, nella console (voce «Template Save the date»): carica lo ZIP, apri l'anteprima, attiva il template. Assegna a un cliente di prova un **Save the date** (scheda cliente → «Assegna un acquisto»), attivalo scegliendo il tuo template, compila il wizard (lingua, nomi, data, luogo), prova nel builder ogni campo, svuota i testi, cambia foto e colori, pubblica e apri il link su telefono: conto alla rovescia che scorre, «Aggiungi al calendario» che scarica l'evento, musica al primo tocco.
+
+## Esportare il template per la console (ZIP)
+
+Un template finito si installa dalla console, voce **Template Save the date → Carica un template Save the date**, senza rilascio. Lo ZIP passa dallo stesso validatore di `validate-theme`; se va bene il server lo installa in `themes/<id>/`. Il template nuovo nasce **disattivato**: aprine l'anteprima e poi attivalo dalla stessa voce.
+
+Formato (le regole sono le stesse degli inviti, `docs/TEMI.md` → «Formato esatto»):
+
+```
+<id>.zip
+└── <id>/
+    ├── theme.json            "id" uguale al nome della cartella, "kind": "savethedate"
+    ├── theme.css
+    ├── assets/               solo file (jpg, jpeg, png, webp, gif, avif, svg, mp4, webm, mp3, m4a, ogg), niente sottocartelle
+    └── blocks/
+        └── savethedate.html  facoltativo ma consigliato
+```
+
+Comandi, dalla radice del progetto:
+
+```bash
+npm run validate-theme -w @inviteme/api -- themes/<id>      # deve passare senza errori
+cd themes
+zip -r -X ../<id>.zip <id> -x '*.DS_Store' -x '__MACOSX/*' -x '*/._*'
+unzip -l ../<id>.zip                                          # solo <id>/theme.json, theme.css, assets/…, blocks/…
+cd ..
+npm run check-theme-zip -w @inviteme/api -- <id>.zip          # stesso controllo della console: deve dire OK
+```
+
+Senza `zip`: `cd themes && python3 -c "import shutil; shutil.make_archive('../<id>', 'zip', '.', '<id>')"`.
+
+Errori frequenti: `kind` mancante (il template finisce tra gli inviti), `envelope` presente (rifiutato), campi in `fields` con chiavi già usate dal blocco o senza `labelEn`, file in sottocartelle di `assets/`, `id` diverso dal nome della cartella. Stesso `id` di un template esistente = sostituzione (la console chiede conferma).
 
 ## Checklist
 

@@ -46,7 +46,8 @@ function ago(iso: string | null, en: boolean): string {
 }
 const fmtEur = (cents: number, currency = "EUR") => new Intl.NumberFormat(loc(), { style: "currency", currency }).format(cents / 100);
 
-export function AdminInvitations({ initialUser, onClearUser, initialOpen }: { initialUser?: string; onClearUser?: () => void; initialOpen?: string }) {
+// tier="save_the_date": la stessa lista per la voce «Save the date» della console (gli inviti la escludono).
+export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier }: { initialUser?: string; onClearUser?: () => void; initialOpen?: string; tier?: "save_the_date" }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | "paid" | "draft">("");
@@ -68,6 +69,7 @@ export function AdminInvitations({ initialUser, onClearUser, initialOpen }: { in
     if (status) p.set("status", status);
     if (user) p.set("user", user);
     if (activity) p.set("activity", activity);
+    if (tier) p.set("tier", tier);
     const res = await fetch(`/api/admin/invitations?${p}`);
     setLoading(false);
     if (!res.ok) return toast.error(t("Elenco non disponibile", "List not available"));

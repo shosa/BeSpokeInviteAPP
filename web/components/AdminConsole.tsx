@@ -17,12 +17,12 @@ import { AdminPlanners } from "./admin/AdminPlanners";
 import { AdminPro } from "./admin/AdminPro";
 import { CommandPalette } from "./admin/CommandPalette";
 import { MusicLibrary } from "./admin/MusicLibrary";
-import { BookOpen, Briefcase, LayoutDashboard, MoreHorizontal, ShoppingBag, Users, Mail, LayoutTemplate, Music, Image as ImageIcon, Search, Store, Send, Sparkles, X, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarHeart, Briefcase, LayoutDashboard, MoreHorizontal, ShoppingBag, Users, Mail, LayoutTemplate, Music, Image as ImageIcon, Search, Store, Send, Sparkles, X, type LucideIcon } from "lucide-react";
 import "./admin/console.css";
 import { useT } from "@/lib/lang";
 
 // Navigazione per gruppi: la panoramica in cima, poi vendite, prodotti e impostazioni.
-const ICON: Record<Tab, LucideIcon> = { panoramica: LayoutDashboard, ordini: ShoppingBag, clienti: Users, inviti: Mail, planner: BookOpen, template: LayoutTemplate, musica: Music, file: ImageIcon, shopify: Store, email: Send, assistente: Sparkles, pro: Briefcase };
+const ICON: Record<Tab, LucideIcon> = { panoramica: LayoutDashboard, ordini: ShoppingBag, clienti: Users, inviti: Mail, savethedate: CalendarHeart, planner: BookOpen, template: LayoutTemplate, "template-std": CalendarHeart, musica: Music, file: ImageIcon, shopify: Store, email: Send, assistente: Sparkles, pro: Briefcase };
 type Pair = [string, string]; // [italiano, inglese]
 const GROUPS: { title: Pair | null; items: { id: Tab; label: Pair; hint: Pair }[] }[] = [
   { title: null, items: [{ id: "panoramica", label: ["Panoramica", "Overview"], hint: ["Cosa fare oggi e cosa è successo", "What to do today and what happened"] }] },
@@ -38,8 +38,10 @@ const GROUPS: { title: Pair | null; items: { id: Tab; label: Pair; hint: Pair }[
     title: ["Prodotti", "Products"],
     items: [
       { id: "inviti", label: ["Inviti", "Invitations"], hint: ["Tutti gli inviti", "All invitations"] },
+      { id: "savethedate", label: ["Save the date", "Save the dates"], hint: ["Tutti i Save the date", "All save the dates"] },
       { id: "planner", label: ["Planner", "Planners"], hint: ["Tutti i planner", "All planners"] },
       { id: "template", label: ["Template", "Templates"], hint: ["Cosa scelgono i clienti", "What customers choose from"] },
+      { id: "template-std", label: ["Template Save the date", "Save the date templates"], hint: ["Stili dei Save the date, caricamento ZIP", "Save the date styles, ZIP upload"] },
       { id: "musica", label: ["Musica", "Music"], hint: ["Libreria brani", "Track library"] },
       { id: "file", label: ["File", "Files"], hint: ["Immagini caricate", "Uploaded images"] },
     ],
@@ -161,9 +163,11 @@ export function AdminConsole() {
           {tab === "ordini" && <AdminOrders go={go} />}
           {tab === "clienti" && <AdminUsers openId={openUser} onOpen={setOpenUser} onOpenInvitations={(id) => go("inviti", { userId: id })} />}
           {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} />}
+          {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" />}
           {tab === "planner" && <AdminPlanners go={go} />}
           {tab === "pro" && <AdminPro />}
-          {tab === "template" && (catalog ? <ThemesAdmin catalog={catalog} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
+          {tab === "template" && (catalog ? <ThemesAdmin key="inv" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind !== "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
+          {tab === "template-std" && (catalog ? <ThemesAdmin key="std" kind="savethedate" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind === "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
           {tab === "musica" && <MusicLibrary tracks={catalog?.music ?? []} onChange={reload} />}
           {tab === "file" && <AdminMedia go={go} />}
           {tab === "shopify" && <AdminShopify />}

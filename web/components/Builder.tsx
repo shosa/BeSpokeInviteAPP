@@ -39,6 +39,7 @@ import { StockContext } from "./builder/PixabayDialog";
 import { PublishedPanel } from "./builder/PublishedPanel";
 import { PublishDialog } from "@/components/PublishDialog";
 import { ThemeSwitcher } from "./builder/ThemeSwitcher";
+import { useNounSwap } from "@/lib/nounSwap";
 import { PublishProgress } from "./PublishProgress";
 
 export type Manage = {
@@ -215,6 +216,8 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
   // Save the date: si riconosce dal suo blocco (o dal tipo del template).
   const isStd = theme?.kind === "savethedate" || config.blocks.some((b) => b.type === "savethedate");
   const TABS = isStd ? STD_TABS : BUILDER_TABS;
+  // Save the date: nell'interfaccia «invito» diventa «Save the date» (testi, etichette, modali, avvisi).
+  useNounSwap(isStd);
   const features = useMemo(() => new Set(activeFeatures(catalog, config.model, config.addons) as Set<AddonKey>), [catalog, config.model, config.addons]);
   const total = useMemo(() => totalCents(catalog, config.model, config.addons), [catalog, config.model, config.addons]);
   // Quanto è già stato pagato: il prezzo compare dopo l'acquisto solo per le funzioni aggiunte e non ancora pagate.
@@ -534,7 +537,9 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
   }
 
   const [slug, setSlug] = useState(initial.slug);
-  const shareUrl = `${origin}/i/${slug}`;
+  // Link pubblico: /s/ per i Save the date, /i/ per gli inviti.
+  const folder = isStd ? "s" : "i";
+  const shareUrl = `${origin}/${folder}/${slug}`;
   // Link dell'invito: cambiabile solo in bozza; il server controlla formato e unicità.
   async function saveSlug(value: string): Promise<string | null> {
     const res = await fetch(`/api/invitations/${initial.id}/slug`, {
@@ -610,7 +615,7 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
       {/* Invito pubblicato: al posto di assistente, blocchi e proprietà, solo link, risposte e planner. */}
       {locked ? (
       <aside className="bl-left bl-published" aria-label={lang === "en" ? "Your invitation" : "Il tuo invito"}>
-        <PublishedPanel id={initial.id} plannerId={initial.plannerId ?? null} slug={slug} title={title} lang={lang} onPreview={isDesktop ? undefined : () => setMobileTab("anteprima")} />
+        <PublishedPanel folder={folder} id={initial.id} plannerId={initial.plannerId ?? null} slug={slug} title={title} lang={lang} onPreview={isDesktop ? undefined : () => setMobileTab("anteprima")} />
       </aside>
       ) : (
       <aside className="bl-left" aria-label={initial.assistant && isDesktop ? "BeSpoke AI" : "Blocchi"}>
@@ -829,7 +834,7 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
               body={{}}
               extraLocales={config.extraLocales ?? []}
               lang={lang}
-              onDone={() => { window.location.href = `/inviti/${initial.id}/risposte`; }}
+              onDone={() => { window.location.href = isStd ? `/save-the-date/${initial.id}` : `/inviti/${initial.id}/risposte`; }}
               onError={(msg, code) => {
                 setPublishing(false);
                 if (code === "payment_required") return checkout();
@@ -841,13 +846,14 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
       )}
       {publishOpen && (
         <PublishDialog
+          folder={folder}
           extraLocales={config.extraLocales ?? []}
           id={initial.id}
           origin={origin}
           lang={lang}
           onClose={() => setPublishOpen(false)}
           onPayment={() => { setPublishOpen(false); setSummary(false); checkout(); }}
-          onDone={() => { window.location.href = `/inviti/${initial.id}/risposte`; }}
+          onDone={() => { window.location.href = isStd ? `/save-the-date/${initial.id}` : `/inviti/${initial.id}/risposte`; }}
         />
       )}
       {summary && paidAlready && editable && (

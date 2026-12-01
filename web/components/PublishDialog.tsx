@@ -13,7 +13,9 @@ export function PublishDialog({
   onDone,
   onClose,
   extraLocales = [],
+  folder = "i",
 }: {
+  folder?: "i" | "s";
   extraLocales?: Locale[];
   id: string;
   origin: string;
@@ -72,7 +74,7 @@ export function PublishDialog({
         <label className="publish-field">
           <span>{en ? "Link" : "Link"}</span>
           <div className="publish-input">
-            <code>{origin}/i/</code>
+            <code>{origin}/{folder}/</code>
             <input value={value} onChange={(e) => setValue(e.target.value.toLowerCase())} maxLength={60} aria-label={en ? "Link name" : "Nome del link"} />
           </div>
         </label>

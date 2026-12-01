@@ -826,12 +826,13 @@ export async function buildApp() {
     if (!html) return reply.code(410).type("text/html; charset=utf-8").send(NOT_FOUND_PAGE);
     await pool.query("UPDATE invitations SET views = views + 1 WHERE id = $1", [inv.id]);
     await track("invitation_viewed", inv.id);
-    return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-cache").send(html);
+    // Il sito usa il tipo per la cartella del link: /i/ per gli inviti, /s/ per i Save the date.
+    return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-cache").header("x-bespoke-kind", inv.tier === "save_the_date" ? "savethedate" : "invitation").send(html);
   });
 
   // «Aggiungi al calendario» del Save the date e degli inviti pubblicati: evento .ics dai dati della versione online.
   app.get<{ Params: { slug: string } }>("/api/public/invitations/:slug/calendar.ics", async (req, reply) => {
-    const { rows } = await pool.query("SELECT published_config, config FROM invitations WHERE slug = $1 AND status = 'paid' AND edit_count >= 1", [req.params.slug]);
+    const { rows } = await pool.query("SELECT published_config, config, tier FROM invitations WHERE slug = $1 AND status = 'paid' AND edit_count >= 1", [req.params.slug]);
     const cfg = (rows[0]?.published_config ?? rows[0]?.config) as InviteConfig | undefined;
     const date = String(cfg?.event?.eventDate ?? "");
     if (!cfg || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return reply.code(404).type("text/plain; charset=utf-8").send("Evento non trovato");
@@ -853,7 +854,7 @@ export async function buildApp() {
     const ics = [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bespoke Invite//IT", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
       `UID:${req.params.slug}@thebespokeinvite.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`, when,
-      `SUMMARY:${esc(cfg.event.title)}`, ...(where ? [`LOCATION:${esc(where)}`] : []), `URL:${appUrl()}/i/${req.params.slug}`,
+      `SUMMARY:${esc(cfg.event.title)}`, ...(where ? [`LOCATION:${esc(where)}`] : []), `URL:${appUrl()}/${rows[0]?.tier === "save_the_date" ? "s" : "i"}/${req.params.slug}`,
       "END:VEVENT", "END:VCALENDAR", "",
     ].join("\r\n");
     return reply.type("text/calendar; charset=utf-8").header("Content-Disposition", `attachment; filename="${req.params.slug}.ics"`).header("Cache-Control", "no-cache").send(ics);

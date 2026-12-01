@@ -8,7 +8,7 @@ import { ShareInvite } from "../planner/ShareInvite";
 // Solo ciò che serve: il link da condividere, l'invito da aprire, le risposte e il planner.
 type Summary = { total: number; attending: number; declined: number; guests: number };
 
-export function PublishedPanel({ id, plannerId = null, slug, title, lang, onPreview }: { id: string; plannerId?: string | null; slug: string; title: string; lang: "it" | "en"; onPreview?: () => void }) {
+export function PublishedPanel({ id, plannerId = null, slug, title, lang, onPreview, folder = "i" }: { folder?: "i" | "s"; id: string; plannerId?: string | null; slug: string; title: string; lang: "it" | "en"; onPreview?: () => void }) {
   const en = lang === "en";
   const [summary, setSummary] = useState<Summary | null>(null);
   // Il dominio si legge nel browser dopo il montaggio: scritto subito, il server e il browser darebbero testi diversi.
@@ -31,8 +31,8 @@ export function PublishedPanel({ id, plannerId = null, slug, title, lang, onPrev
       <p className="pub-hint">{en ? "The edit is confirmed: texts and photos no longer change. Share the link with your guests." : "La modifica è confermata: testi e foto non cambiano più. Condividi il link con i tuoi ospiti."}</p>
 
       <div className="pub-link">
-        <span className="pub-url">{host}/i/{slug}</span>
-        <ShareInvite path={`/i/${slug}`} title={title} editHref={`/editor/${id}`} lang={lang} />
+        <span className="pub-url">{host}/{folder}/{slug}</span>
+        <ShareInvite path={`/${folder}/${slug}`} title={title} editHref={`/editor/${id}`} lang={lang} />
       </div>
 
       {onPreview && (
@@ -40,7 +40,7 @@ export function PublishedPanel({ id, plannerId = null, slug, title, lang, onPrev
           <Eye size={18} aria-hidden="true" />{en ? "View the invitation" : "Guarda l'invito"}
         </button>
       )}
-      <a className="pub-action" href={`/i/${slug}`} target="_blank" rel="noreferrer">
+      <a className="pub-action" href={`/${folder}/${slug}`} target="_blank" rel="noreferrer">
         <ExternalLink size={18} aria-hidden="true" />{en ? "Open as a guest" : "Apri come un ospite"}
       </a>
 

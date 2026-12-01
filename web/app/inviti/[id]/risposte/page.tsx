@@ -23,6 +23,8 @@ export default async function Risposte({ params }: { params: Promise<{ id: strin
     ]);
     const lang = await getLang();
     if (manage.status !== "paid") redirect(`/editor/${id}`);
+    // Un Save the date ha la sua pagina di gestione (niente risposte).
+    if (manage.config.blocks.some((b) => b.type === "savethedate")) redirect(`/save-the-date/${id}`);
     const theme = manage.catalog?.themes.find((t) => t.manifest.id === manage.config.themeId)?.manifest;
     const color = theme?.themeColor ?? "#14B8A6";
     const when = String(manage.config.event.eventDate ?? "");
