@@ -50,3 +50,30 @@ a { color:inherit }
 .music-toggle { position:fixed; right:16px; bottom:16px; z-index:20; width:46px; height:46px; border:1px solid var(--line); border-radius:50%; background:rgba(253,251,249,.9); color:var(--plum); display:grid; place-items:center }
 .music-toggle svg { width:20px; height:20px }
 @media (prefers-reduced-motion:reduce) { .std-corner { transition:none } }
+
+/* Telefono: tutto in una schermata (foto più piccola, spazi più stretti), calendario compreso. */
+@media (max-width:600px) {
+  .std { padding:14px 12px; align-items:center }
+  .std-inner { gap:6px; padding:22px 16px 20px }
+  .std-photo { width:min(176px,46vw); margin:4px 0 0; border-width:5px }
+  .std-names { font-size:clamp(38px,10.5vw,52px) }
+  .std-rule { height:30px; margin:0 }
+  .std-date { font-size:15px; letter-spacing:.2em }
+  .std-place { font-size:16px }
+  .std-phrase { margin-top:2px; font-size:15.5px; line-height:1.45 }
+  .std-countdown { margin-top:8px; gap:6px }
+  .std-countdown > div { padding:7px 2px }
+  .std-countdown span { font-size:22px }
+  .std-calendar { margin-top:10px; gap:4px }
+  .std-btn { min-height:42px; padding:0 20px; font-size:11px }
+  .std-corner { width:min(38vw,200px) }
+}
+/* Computer: biglietto più largo, nomi su una riga, foto proporzionata all'altezza dello schermo. */
+@media (min-width:601px) {
+  .std-inner { width:min(620px,100%); gap:8px; padding:30px 44px 28px }
+  .std-photo { width:min(220px,24vh); margin:6px 0 0 }
+  .std-names { font-size:clamp(44px,6.4vh,64px) }
+  .std-rule { height:32px }
+  .std-countdown { margin-top:10px }
+  .std-calendar { margin-top:12px }
+}
