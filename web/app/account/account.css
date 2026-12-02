@@ -196,3 +196,34 @@
 /* «Gestisci»: accesso alla pagina di gestione dell'invito (risposte, link, modifiche). */
 .acx-manage { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; flex: none; border-radius: 999px; color: #8a6427; background: #fff; box-shadow: inset 0 0 0 1px rgba(160, 115, 45, 0.28); font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
 .acx-manage:hover { box-shadow: inset 0 0 0 1px var(--gold); color: #6e4f1d; }
+
+/* Save the date da attivare: tinta rosa cipria e un foglio di calendario con il giorno cerchiato. */
+.acx-ticket.is-std { background: linear-gradient(120deg, #fff6f5, #f6e1e2); box-shadow: inset 0 0 0 1px rgba(170, 92, 104, 0.25), 0 30px 60px -40px rgba(120, 50, 62, 0.5); }
+.acx-ticket.is-std p { color: #6e4f53; }
+.is-std .acx-tag { color: #9a4453; }
+.acx-cta.is-rose { color: #fff; background: linear-gradient(135deg, #8e3445, #c06b79); box-shadow: 0 14px 30px -16px rgba(120, 40, 55, 0.75); }
+.acx-cal { position: relative; height: 130px; }
+.acx-cal-back { position: absolute; left: 44px; top: 6px; width: 112px; height: 122px; border-radius: 12px; background: #efd2d6; transform: rotate(7deg); }
+.acx-cal-page { position: absolute; left: 34px; top: 2px; width: 116px; height: 124px; border-radius: 12px; background: #fffdfb; box-shadow: 0 20px 34px -20px rgba(120, 50, 62, 0.6); display: grid; justify-items: center; align-content: start; overflow: visible; }
+.acx-cal-page::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 30px; border-radius: 12px 12px 0 0; background: linear-gradient(180deg, #b45566, #9a4453); }
+.acx-cal-rings { position: absolute; top: -7px; left: 0; right: 0; display: flex; justify-content: space-around; padding: 0 26px; }
+.acx-cal-rings i { width: 8px; height: 16px; border-radius: 6px; background: linear-gradient(180deg, #d9c2a0, #a98552); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.15); }
+.acx-cal-month { position: relative; z-index: 1; margin-top: 9px; font: 500 9px var(--font-text), sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #fff; }
+.acx-cal-day { position: relative; margin-top: 16px; font: 300 46px/1 var(--font-display), serif; color: #3b2326; }
+.acx-cal-circle { position: absolute; left: -22px; top: -16px; width: 100px; height: 80px; fill: none; stroke: #b45566; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; animation: acxDraw 1.6s 0.4s ease-out forwards; }
+.acx-cal-heart { position: absolute; right: 12px; bottom: 8px; font-size: 14px; color: #c06b79; }
+@keyframes acxDraw { to { stroke-dashoffset: 0; } }
+
+/* Tutti i biglietti da attivare: un filo di luce che gira lungo il bordo, per attirare l'attenzione. */
+@property --acx-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.acx-ticket { position: relative; isolation: isolate; }
+.acx-ticket::before { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: conic-gradient(from var(--acx-a), transparent 0deg, transparent 250deg, var(--acx-glow, #d6a656) 310deg, #fff7e2 330deg, var(--acx-glow, #d6a656) 345deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: acxSpin 4.5s linear infinite; }
+.acx-ticket.is-plan { --acx-glow: #7f9a5e; }
+.acx-ticket.is-std { --acx-glow: #c96d7d; }
+.acx-ticket:hover::before { animation-duration: 2.2s; }
+@keyframes acxSpin { to { --acx-a: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .acx-ticket::before { animation: none; background: none; box-shadow: inset 0 0 0 2px var(--acx-glow, #d6a656); } .acx-cal-circle { animation: none; stroke-dashoffset: 0; } }
+@media (max-width: 760px) { .acx-cal { height: 120px; width: 200px; } }

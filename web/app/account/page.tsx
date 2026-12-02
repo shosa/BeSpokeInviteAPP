@@ -214,13 +214,22 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                 </article>
               )}
               {pendingStd.length > 0 && (
-                <article className="acx-ticket is-inv">
-                  <div className="acx-env" aria-hidden="true"><span className="acx-env-back" /><span className="acx-env-front"><span className="acx-env-flap" /><span className="acx-env-seal">S</span></span></div>
+                <article className="acx-ticket is-std">
+                  {/* Save the date: un foglio di calendario con il giorno cerchiato, non la busta dell'invito. */}
+                  <div className="acx-cal" aria-hidden="true">
+                    <span className="acx-cal-back" />
+                    <span className="acx-cal-page">
+                      <span className="acx-cal-rings"><i /><i /></span>
+                      <span className="acx-cal-month">{en ? "Save the date" : "Save the date"}</span>
+                      <span className="acx-cal-day">12<svg viewBox="0 0 100 80" className="acx-cal-circle"><path d="M50 6C22 4 6 20 8 42c2 22 24 34 46 32 24-2 40-18 38-38C90 14 70 4 44 8" /></svg></span>
+                      <span className="acx-cal-heart">♥</span>
+                    </span>
+                  </div>
                   <div className="acx-ticket-text">
                     <span className="acx-tag">Save the date</span>
                     <h2>{en ? (pendingStd.length === 1 ? "A save the date to create" : `${pendingStd.length} save the dates to create`) : pendingStd.length === 1 ? "Un Save the date da creare" : `${pendingStd.length} Save the date da creare`}</h2>
                     <p>{en ? "A single animated page with your photo, names, date and countdown, to send before the invitation." : "Una pagina animata con la vostra foto, i nomi, la data e il conto alla rovescia, da mandare prima dell'invito."}</p>
-                    <a className="acx-cta is-gold" href={`/account/attiva/${encodeURIComponent(pendingStd[0].id)}`}>{en ? "Create the save the date" : "Crea il Save the date"}</a>
+                    <a className="acx-cta is-rose" href={`/account/attiva/${encodeURIComponent(pendingStd[0].id)}`}>{en ? "Create the save the date" : "Crea il Save the date"}</a>
                   </div>
                 </article>
               )}
