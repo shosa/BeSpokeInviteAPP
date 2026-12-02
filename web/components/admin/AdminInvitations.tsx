@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Eye, Globe, ListChecks, PenLine, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye, Globe, ListChecks, PenLine, Search, Trash2, X } from "lucide-react";
 import { useT } from "@/lib/lang";
 import { fmtShort } from "./format";
 import type { Go } from "./types";
@@ -240,17 +240,28 @@ function InvitationPage({ id, std, go, onBack, onChanged }: { id: string; std: b
         <section className="dt-card">
           <h3 className="dt-h">{t("Cronologia delle modifiche", "Edit history")} <i>{d.sessions.length}</i></h3>
           {d.sessions.length === 0 ? <p className="dt-empty">{t("Nessuna modifica registrata.", "No edits recorded.")}</p> : (
-            <table className="dt-table dt-mini">
-              <tbody>
-                {d.sessions.map((s, i) => (
-                  <tr key={i}>
-                    <td className="c-when">{fmtDate(s.start)}, {fmtTime(s.start)}{s.end !== s.start ? `–${fmtTime(s.end)}` : ""}</td>
-                    <td className="dt-ellip"><span className="dt-muted">{s.sections.join(", ") || "—"}</span></td>
-                    <td className="c-st">{s.published ? <span className="dt-st is-yes">{t("pubblicato", "published")}</span> : <span className="dt-muted">{s.saves} {t("salv.", "saves")}</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="dt-acc">
+              {d.sessions.map((s, i) => (
+                <details key={i}>
+                  <summary>
+                    <span className="dt-acc-when">{fmtDate(s.start)}, {fmtTime(s.start)}{s.end !== s.start ? `–${fmtTime(s.end)}` : ""}</span>
+                    <span className="dt-acc-sum">{s.sections.length ? t(`${s.sections.length} ${s.sections.length === 1 ? "sezione" : "sezioni"}`, `${s.sections.length} ${s.sections.length === 1 ? "section" : "sections"}`) : "—"}</span>
+                    {s.published ? <span className="dt-st is-yes">{t("pubblicato", "published")}</span> : <span className="dt-muted">{s.saves} {t(s.saves === 1 ? "salvataggio" : "salvataggi", s.saves === 1 ? "save" : "saves")}</span>}
+                    <ChevronDown size={14} className="dt-acc-chev" aria-hidden="true" />
+                  </summary>
+                  <div className="dt-acc-body">
+                    <dl className="dt-meta">
+                      <div><dt>{t("Inizio", "Start")}</dt><dd>{fmtDate(s.start)}, {fmtTime(s.start)}</dd></div>
+                      <div><dt>{t("Fine", "End")}</dt><dd>{fmtDate(s.end)}, {fmtTime(s.end)}</dd></div>
+                      <div><dt>{t("Salvataggi", "Saves")}</dt><dd>{s.saves}</dd></div>
+                      <div><dt>{t("Pubblicato", "Published")}</dt><dd>{s.published ? t("sì", "yes") : t("no", "no")}</dd></div>
+                    </dl>
+                    <p className="dt-acc-label">{t("Sezioni modificate", "Sections edited")}</p>
+                    <div className="dt-chiplist">{s.sections.length ? s.sections.map((x) => <span key={x} className="dt-tag">{x}</span>) : <span className="dt-muted">—</span>}</div>
+                  </div>
+                </details>
+              ))}
+            </div>
           )}
         </section>
         <div className="dt-page">
@@ -258,7 +269,7 @@ function InvitationPage({ id, std, go, onBack, onChanged }: { id: string; std: b
             <h3 className="dt-h">{t("Pagamenti", "Payments")} <i>{d.orders.length}</i></h3>
             {d.orders.length === 0 ? <p className="dt-empty">{t("Nessun ordine collegato.", "No linked orders.")}</p> : (
               <table className="dt-table dt-mini"><tbody>
-                {d.orders.map((o) => <tr key={o.id}><td className="c-when">{fmtDate(o.created_at)}</td><td><b>{fmtEur(o.amount_cents, o.currency)}</b></td><td className="dt-muted">{o.source} · {o.status}</td></tr>)}
+                {d.orders.map((o) => <tr key={o.id}><td className="c-when">{fmtDate(o.created_at)}</td><td><b>{fmtEur(o.amount_cents, o.currency)}</b><small className="dt-wrap">{o.id}</small></td><td className="dt-muted">{o.source} · {o.status}</td></tr>)}
               </tbody></table>
             )}
           </section>
@@ -266,9 +277,28 @@ function InvitationPage({ id, std, go, onBack, onChanged }: { id: string; std: b
             <section className="dt-card">
               <h3 className="dt-h">{t("Risposte", "Replies")} <i>{d.rsvps.length}</i></h3>
               {d.rsvps.length === 0 ? <p className="dt-empty">{t("Nessuna risposta.", "No replies.")}</p> : (
-                <table className="dt-table dt-mini"><tbody>
-                  {d.rsvps.slice(0, 50).map((r) => <tr key={r.id}><td className="c-when">{fmtDate(r.created_at)}</td><td className="dt-ellip" title={Object.entries(r.answers).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}>{Object.entries(r.answers).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}</td></tr>)}
-                </tbody></table>
+                <div className="dt-acc">
+                  {d.rsvps.map((r) => {
+                    const entries = Object.entries(r.answers);
+                    const who = String(r.answers.name ?? r.answers.nome ?? entries[0]?.[1] ?? "—");
+                    const yes = r.answers.attending;
+                    return (
+                      <details key={r.id}>
+                        <summary>
+                          <span className="dt-acc-when">{fmtDate(r.created_at)}, {fmtTime(r.created_at)}</span>
+                          <span className="dt-acc-sum"><b>{who}</b></span>
+                          {yes === true ? <span className="dt-st is-yes">{t("Ci sarà", "Attending")}</span> : yes === false ? <span className="dt-st is-muted">{t("Non ci sarà", "Not attending")}</span> : null}
+                          <ChevronDown size={14} className="dt-acc-chev" aria-hidden="true" />
+                        </summary>
+                        <div className="dt-acc-body">
+                          <dl className="dt-meta is-full">
+                            {entries.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)}</dd></div>)}
+                          </dl>
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
               )}
             </section>
           )}

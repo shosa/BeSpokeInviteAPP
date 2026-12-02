@@ -95,7 +95,7 @@ export function registerAdminInvitations(app: FastifyInstance, requireAdmin: Gua
     const inv = rows[0];
     if (!inv) return reply.code(404).send({ error: "Invito non trovato" });
     const rsvps = await pool.query(
-      "SELECT id, answers, created_at FROM rsvps WHERE invitation_id = $1 ORDER BY created_at DESC LIMIT 200",
+      "SELECT id, answers, created_at FROM rsvps WHERE invitation_id = $1 ORDER BY created_at DESC LIMIT 2000",
       [req.params.id],
     );
     const orders = await pool.query(
@@ -103,8 +103,8 @@ export function registerAdminInvitations(app: FastifyInstance, requireAdmin: Gua
       [req.params.id],
     );
     const limit = (await loadAssistantSettings()).settings.callLimit + (inv.assistant_bonus ?? 0);
-    const edits = await pool.query("SELECT kind, sections, created_at FROM invitation_edits WHERE invitation_id = $1 ORDER BY created_at DESC LIMIT 300", [req.params.id]);
-    return { ...inv, assistant_limit: limit, rsvps: rsvps.rows, orders: orders.rows, sessions: sessionsOf(edits.rows).slice(0, 30) };
+    const edits = await pool.query("SELECT kind, sections, created_at FROM invitation_edits WHERE invitation_id = $1 ORDER BY created_at DESC LIMIT 5000", [req.params.id]);
+    return { ...inv, assistant_limit: limit, rsvps: rsvps.rows, orders: orders.rows, sessions: sessionsOf(edits.rows) };
   });
 
   // Richieste di BeSpoke AI dell'invito (azzerare o impostare). Le modifiche all'invito sono illimitate: niente più «riapri».
