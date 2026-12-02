@@ -82,7 +82,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     const { rows: users } = await pool.query("SELECT id, email, name, role, created_at FROM users WHERE id = $1", [id]);
     if (!users[0]) return reply.code(404).send({ error: "Utente non trovato" });
     const [invitations, planners, pending, orders] = await Promise.all([
-      pool.query(`SELECT i.id, i.slug, i.status, i.edit_count, i.views, i.created_at, i.config->>'themeId' AS theme,
+      pool.query(`SELECT i.id, i.slug, i.status, i.tier, i.edit_count, i.views, i.created_at, i.config->>'themeId' AS theme,
                          i.config->'event'->>'title' AS title, i.config->'event'->>'eventDate' AS event_date,
                          (SELECT count(*)::int FROM rsvps r WHERE r.invitation_id = i.id) AS rsvps,
                          i.assistant_calls, i.assistant_bonus, (i.editor_seen_at > now() - interval '90 seconds') AS live, i.last_edit_at

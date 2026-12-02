@@ -197,10 +197,12 @@ export async function buildApp() {
   // Carica un invito verificando che appartenga all'utente. Non rivela l'esistenza di inviti altrui.
   async function ownedInvitation(id: string, userId: string): Promise<Row | null> {
     if (!UUID.test(id)) return null;
-    // Proprietario, oppure la coppia a cui lo studio Pro ha dato accesso all'invito.
+    // Proprietario, la coppia a cui lo studio Pro ha dato accesso all'invito, oppure un amministratore (che dalla
+    // console apre l'invito di un cliente nel builder per fare le modifiche che il cliente non riesce a fare).
     const { rows } = await pool.query(
       `SELECT * FROM invitations i WHERE i.id = $1 AND (i.user_id = $2 OR EXISTS (
-         SELECT 1 FROM pro_access a WHERE a.client_id = i.pro_client_id AND a.user_id = $2 AND a.can_invite))`,
+         SELECT 1 FROM pro_access a WHERE a.client_id = i.pro_client_id AND a.user_id = $2 AND a.can_invite)
+         OR EXISTS (SELECT 1 FROM users u WHERE u.id = $2 AND u.role = 'admin'))`,
       [id, userId],
     );
     return rows[0] ?? null;
@@ -391,6 +393,8 @@ export async function buildApp() {
     const locked = await lockedThemesFor(inv.id, c);
     return {
       id: inv.id,
+      // Aperto da un amministratore che non è il proprietario: il builder lo dice in alto.
+      adminEditing: inv.user_id !== user.id && user.role === "admin",
       plannerId: (linked.rows[0]?.id as string | undefined) ?? null,
       slug: inv.slug,
       status: inv.status,
@@ -1861,8 +1865,16 @@ export async function buildApp() {
   app.get("/api/admin/users", async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return;
     const { rows } = await pool.query(
-      `SELECT u.id, u.email, u.name, u.role, u.created_at, (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id) AS invitations
-       FROM users u ORDER BY u.created_at DESC LIMIT 500`,
+      // Conteggi per la tabella dei clienti: inviti (online), Save the date, planner, acquisti da attivare.
+      `SELECT u.id, u.email, u.name, u.role, u.created_at,
+              (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id AND i.tier IS DISTINCT FROM 'save_the_date') AS invitations,
+              (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id AND i.tier IS DISTINCT FROM 'save_the_date' AND i.edit_count >= 1) AS live,
+              (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id AND i.tier = 'save_the_date') AS save_the_dates,
+              (SELECT count(*)::int FROM planners p WHERE p.user_id = u.id) AS planners,
+              (SELECT count(*)::int FROM orders o WHERE o.user_id = u.id AND o.source = 'shopify' AND o.status = 'paid'
+                 AND o.invitation_id IS NULL AND o.planner_id IS NULL) AS pending,
+              (SELECT max(o.created_at) FROM orders o WHERE o.user_id = u.id) AS last_order_at
+       FROM users u ORDER BY u.created_at DESC LIMIT 1000`,
     );
     return rows;
   });

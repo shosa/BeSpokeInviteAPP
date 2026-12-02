@@ -1,17 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Fold } from "./Fold";
 import { toast } from "sonner";
-import { ArrowLeft, BookOpen, Mail, Send, Ticket, Trash2 } from "lucide-react";
-import { fmtDate } from "./format";
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarHeart, ExternalLink, Eye, Globe, ListChecks, Mail, PenLine, Search, Send, Ticket, Trash2 } from "lucide-react";
+import { fmtDate, fmtShort } from "./format";
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
 
-type UserRow = { id: string; email: string; name: string; role: string; invitations: number; created_at: string };
+type UserRow = { id: string; email: string; name: string; role: string; invitations: number; live: number; save_the_dates: number; planners: number; pending: number; last_order_at: string | null; created_at: string };
 type Detail = {
   user: { id: string; email: string; name: string; role: string; created_at: string };
-  invitations: { id: string; slug: string; status: string; edit_count: number; views: number; created_at: string; theme: string | null; title: string | null; event_date: string | null; rsvps: number; assistant_calls: number; assistant_limit: number; live: boolean }[];
+  invitations: { id: string; slug: string; status: string; tier: string | null; edit_count: number; views: number; created_at: string; theme: string | null; title: string | null; event_date: string | null; rsvps: number; assistant_calls: number; assistant_limit: number; live: boolean }[];
   planners: { id: string; title: string; event_date: string | null; invitation_id: string | null; created_at: string; tasks: number; tasks_done: number }[];
   pending: { id: string; created_at: string; product: string; plan?: string; manual: { reason: string } | null }[];
   orders: { id: string; created_at: string; status: string; kind: string; product: string; plan?: string; manual: { reason: string } | null; invitation_id: string | null; planner_id: string | null }[];
@@ -24,48 +23,106 @@ const REASONS: { id: string; it: string; en: string }[] = [
   { id: "fuori-shopify", it: "Pagato fuori da Shopify", en: "Paid outside Shopify" },
 ];
 
-// Clienti: elenco con ricerca; un clic apre la scheda (inviti, planner, acquisti da attivare, azioni).
+// Clienti: tabella fitta con filtri, ricerca e ordinamento; un clic apre la scheda (indirizzo /admin/clienti/<id>).
+type UFilter = "tutti" | "attivare" | "online" | "senza" | "admin";
+type SortKey = "name" | "invitations" | "pending" | "last_order_at" | "created_at";
 export function AdminUsers({ openId, onOpen, onOpenInvitations }: { openId?: string; onOpen: (id: string | undefined) => void; onOpenInvitations: (userId: string) => void }) {
   const en = useLang() === "en";
   const t = (it: string, eng: string) => (en ? eng : it);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<UFilter>("tutti");
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "created_at", desc: true });
 
   const load = () => fetch("/api/admin/users").then((r) => (r.ok ? r.json() : [])).then(setRows).catch(() => setRows([]));
   useEffect(() => {
     load();
   }, []);
 
+  const FILTERS: { id: UFilter; label: string; test: (u: UserRow) => boolean }[] = [
+    { id: "tutti", label: t("Tutti", "All"), test: () => true },
+    { id: "attivare", label: t("Da attivare", "To activate"), test: (u) => u.pending > 0 },
+    { id: "online", label: t("Con invito online", "With a live invitation"), test: (u) => u.live > 0 },
+    { id: "senza", label: t("Senza prodotti", "No products"), test: (u) => u.invitations + u.save_the_dates + u.planners + u.pending === 0 },
+    { id: "admin", label: "Admin", test: (u) => u.role === "admin" },
+  ];
+
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (rows ?? []).filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q));
-  }, [rows, query]);
+    const f = FILTERS.find((x) => x.id === filter)!;
+    const list = (rows ?? []).filter((u) => f.test(u) && (!q || `${u.name} ${u.email} ${u.id}`.toLowerCase().includes(q)));
+    const val = (u: UserRow): string | number => (sort.key === "name" ? (u.name || u.email).toLowerCase() : sort.key === "invitations" ? u.invitations + u.save_the_dates + u.planners : sort.key === "pending" ? u.pending : (u[sort.key] ?? ""));
+    return [...list].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (sort.desc ? -1 : 1); });
+  }, [rows, query, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (openId) return <CustomerCard id={openId} onBack={() => { onOpen(undefined); load(); }} onOpenInvitations={onOpenInvitations} />;
   if (rows === null) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
-  const admins = rows.filter((u) => u.role === "admin").length;
+
+  const Th = ({ k, children, className = "" }: { k: SortKey; children: React.ReactNode; className?: string }) => (
+    <th className={className} aria-sort={sort.key === k ? (sort.desc ? "descending" : "ascending") : undefined}>
+      <button type="button" className="dt-sort" onClick={() => setSort((s) => ({ key: k, desc: s.key === k ? !s.desc : k !== "name" }))}>
+        {children}{sort.key === k && (sort.desc ? <ArrowDown size={12} aria-hidden="true" /> : <ArrowUp size={12} aria-hidden="true" />)}
+      </button>
+    </th>
+  );
 
   return (
-    <div className="ac-stack">
-      <div className="ac-toolbar">
-        <p className="hint">{rows.length} {rows.length === 1 ? t("cliente", "customer") : t("clienti", "customers")} · {admins} {admins === 1 ? t("amministratore", "administrator") : t("amministratori", "administrators")}</p>
-        <input className="ac-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Cerca per nome o email", "Search by name or email")} aria-label={t("Cerca clienti", "Search customers")} />
-      </div>
-      {shown.length === 0 ? (
-        <div className="ac-card"><p className="hint">{t("Nessun cliente trovato.", "No customers found.")}</p></div>
-      ) : (
-        <div className="cu-list">
-          {shown.map((u) => (
-            <button key={u.id} type="button" className="cu-row" onClick={() => onOpen(u.id)}>
-              <span className="cu-av" aria-hidden="true">{initials(u.name || u.email)}</span>
-              <span className="cu-main"><b>{u.name || u.email}</b><small>{u.email}</small></span>
-              <span className="cu-meta">{u.invitations} {u.invitations === 1 ? t("invito", "invitation") : t("inviti", "invitations")}</span>
-              {u.role === "admin" && <span className="cu-tag">Admin</span>}
-              <span className="cu-meta">{fmtDate(u.created_at)}</span>
-            </button>
-          ))}
+    <div className="dt-page">
+      <div className="dt-bar">
+        <div className="dt-chips" role="tablist" aria-label={t("Filtra clienti", "Filter customers")}>
+          {FILTERS.map((f) => {
+            const n = f.id === "tutti" ? rows.length : rows.filter(f.test).length;
+            return (
+              <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} className={filter === f.id ? "is-on" : ""} onClick={() => setFilter(f.id)}>
+                {f.label}<i>{n}</i>
+              </button>
+            );
+          })}
         </div>
-      )}
+        <div className="dt-tools">
+          <label className="dt-search"><Search size={14} aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Cerca nome, email o ID…", "Search name, email or ID…")} aria-label={t("Cerca clienti", "Search customers")} /></label>
+        </div>
+      </div>
+
+      <div className="dt-card">
+        <div className="dt-count">{shown.length} {shown.length === 1 ? t("cliente", "customer") : t("clienti", "customers")}</div>
+        {shown.length === 0 ? (
+          <p className="dt-empty">{t("Nessun cliente trovato.", "No customers found.")}</p>
+        ) : (
+          <table className="dt-table dt-users">
+            <thead>
+              <tr>
+                <Th k="name">{t("Cliente", "Customer")}</Th>
+                <Th k="invitations" className="c-prods">{t("Prodotti", "Products")}</Th>
+                <Th k="pending" className="c-num hide-sm">{t("Da attivare", "To activate")}</Th>
+                <Th k="last_order_at" className="c-date hide-md">{t("Ultimo ordine", "Last order")}</Th>
+                <Th k="created_at" className="c-date hide-sm">{t("Iscritto", "Joined")}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((u) => (
+                <tr key={u.id} onClick={() => onOpen(u.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(u.id); }}>
+                  <td className="c-who">
+                    <div className="dt-whobox">
+                      <span className="dt-av" aria-hidden="true">{initials(u.name || u.email)}</span>
+                      <span className="dt-who"><b>{u.name || u.email}{u.role === "admin" && <em className="dt-role">Admin</em>}</b>{u.name ? <small>{u.email}</small> : null}</span>
+                    </div>
+                  </td>
+                  <td className="c-prods">
+                    {u.invitations > 0 && <span className="dt-cnt" title={t("Inviti (online)", "Invitations (live)")}><Mail size={12} aria-hidden="true" />{u.invitations}{u.live > 0 && <span className="dt-live">{u.live}</span>}</span>}
+                    {u.save_the_dates > 0 && <span className="dt-cnt" title="Save the date"><CalendarHeart size={12} aria-hidden="true" />{u.save_the_dates}</span>}
+                    {u.planners > 0 && <span className="dt-cnt" title="Planner"><BookOpen size={12} aria-hidden="true" />{u.planners}</span>}
+                    {u.invitations + u.save_the_dates + u.planners === 0 && <span className="dt-muted">–</span>}
+                  </td>
+                  <td className="c-num hide-sm">{u.pending > 0 ? <span className="dt-st is-draft">{u.pending}</span> : <span className="dt-muted">–</span>}</td>
+                  <td className="c-date hide-md">{u.last_order_at ? fmtShort(u.last_order_at) : <span className="dt-muted">–</span>}</td>
+                  <td className="c-date hide-sm">{fmtShort(u.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }
@@ -124,96 +181,143 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
     if (await post(`/api/admin/users/${id}`, { role }, "PATCH")) { toast.success(t("Ruolo aggiornato.", "Role updated.")); void load(); }
   }
 
-  if (err) return <div className="ac-stack"><button type="button" className="cu-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />{t("Clienti", "Customers")}</button><p className="form-error">{err}</p></div>;
+  if (err) return <div className="dt-page"><button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Clienti", "Customers")}</button><p className="form-error">{err}</p></div>;
   if (!d) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
   const u = d.user;
   const productName = (p: string, plan?: string) => (p === "planner" ? "Planner" : p === "savethedate" ? "Save the date" : plan === "base" ? t("Invito base", "Basic invitation") : plan === "premium" ? t("Invito Premium", "Premium invitation") : t("Invito VIP", "VIP invitation"));
   const reasonName = (r?: string) => { const x = REASONS.find((y) => y.id === r); return x ? t(x.it, x.en) : ""; };
+  const nInv = d.invitations.filter((i) => i.tier !== "save_the_date").length;
+  const nStd = d.invitations.length - nInv;
+  const PRODUCTS: [Product, string, string][] = [
+    ["invitation", t("Invito VIP", "VIP invitation"), t("tutti i template, planner e Save the date", "all templates, planner and save the date")],
+    ["premium", t("Invito Premium", "Premium invitation"), t("tutti i template, senza planner", "all templates, no planner")],
+    ["basic", t("Invito base", "Basic invitation"), t("template base", "basic templates")],
+    ["planner", "Planner", t("solo il planner", "planner only")],
+    ["savethedate", "Save the date", t("solo il Save the date", "save the date only")],
+  ];
 
   return (
-    <div className="cu">
-      <button type="button" className="cu-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />{t("Tutti i clienti", "All customers")}</button>
+    <div className="dt-page cu2">
+      <button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Tutti i clienti", "All customers")}</button>
 
-      <header className="ac-card cu-head">
-        <span className="cu-av is-big" aria-hidden="true">{initials(u.name || u.email)}</span>
-        <div className="cu-id">
-          <span className="ac-kicker">{t(`Cliente dal ${fmtDate(u.created_at)}`, `Customer since ${fmtDate(u.created_at)}`)}</span>
-          <h2>{u.name || u.email}</h2>
-          <p className="hint">{u.email}</p>
+      <header className="dt-card cu2-head">
+        <span className="dt-av is-big" aria-hidden="true">{initials(u.name || u.email)}</span>
+        <div className="cu2-id">
+          <h2>{u.name || u.email}{u.role === "admin" && <em className="dt-role">Admin</em>}</h2>
+          <p>{u.email} · {t(`cliente dal ${fmtShort(u.created_at)}`, `customer since ${fmtShort(u.created_at)}`)} · <CopyId value={u.id} keep={8} /></p>
         </div>
-        <div className="cu-actions">
-          <button type="button" className="btn outline small" disabled={busy} onClick={changeEmail}><Mail size={15} aria-hidden="true" />{t("Cambia email", "Change email")}</button>
-          <button type="button" className="btn outline small" disabled={busy} onClick={sendLink}><Send size={15} aria-hidden="true" />{t("Manda link di accesso", "Send sign-in link")}</button>
-          <select value={u.role} onChange={(e) => setRole(e.target.value)} aria-label={t("Ruolo", "Role")} disabled={busy}>
+        <div className="cu2-acts">
+          <button type="button" className="dt-btn" disabled={busy} onClick={changeEmail}><Mail size={14} aria-hidden="true" />{t("Cambia email", "Change email")}</button>
+          <button type="button" className="dt-btn" disabled={busy} onClick={sendLink}><Send size={14} aria-hidden="true" />{t("Link di accesso", "Sign-in link")}</button>
+          <select className="dt-select" value={u.role} onChange={(e) => setRole(e.target.value)} aria-label={t("Ruolo", "Role")} disabled={busy}>
             <option value="user">{t("Cliente", "Customer")}</option>
             <option value="admin">{t("Amministratore", "Administrator")}</option>
           </select>
         </div>
-        <dl className="cu-stats">
-          <div><dt>{t("Inviti", "Invitations")}</dt><dd>{d.invitations.length}</dd></div>
+        <dl className="cu2-stats">
+          <div><dt>{t("Inviti", "Invitations")}</dt><dd>{nInv}</dd></div>
+          <div><dt>Save the date</dt><dd>{nStd}</dd></div>
           <div><dt>Planner</dt><dd>{d.planners.length}</dd></div>
-          <div><dt>{t("Da attivare", "To activate")}</dt><dd>{d.pending.length}</dd></div>
+          <div className={d.pending.length ? "is-warn" : ""}><dt>{t("Da attivare", "To activate")}</dt><dd>{d.pending.length}</dd></div>
           <div><dt>{t("Ordini", "Orders")}</dt><dd>{d.orders.length}</dd></div>
         </dl>
       </header>
 
-      <div className="cu-grid">
-        {d.pending.map((p) => (
-          <article key={p.id} className="cu-item is-pending">
-            <div className="cu-item-top"><span className="chip-warn"><Ticket size={13} aria-hidden="true" />{t("Da attivare", "To activate")}</span><small>{fmtDate(p.created_at)}</small></div>
-            <strong>{productName(p.product, p.plan)}</strong>
-            <small>{p.manual ? t(`Assegnato a mano · ${reasonName(p.manual.reason)}`, `Assigned by hand · ${reasonName(p.manual.reason)}`) : t("Dal negozio", "From the shop")}</small>
-            <div className="cu-links"><button type="button" onClick={sendLink} disabled={busy}>{t("Ricorda via email", "Remind by email")}</button><button type="button" className="is-danger" onClick={() => removePending(p.id)} disabled={busy}><Trash2 size={13} aria-hidden="true" />{t("Togli", "Remove")}</button></div>
-          </article>
-        ))}
-        {d.invitations.map((i) => (
-          <article key={i.id} className="cu-item">
-            <div className="cu-item-top"><span className="chip-inv"><Mail size={13} aria-hidden="true" />{t("Invito", "Invitation")}</span><span className={i.edit_count >= 1 ? "chip-ok" : "chip-soft"}>{i.edit_count >= 1 ? t("Online", "Live") : i.status === "paid" ? t("In preparazione", "In progress") : t("Bozza", "Draft")}</span>{i.live && <span className="adm-pill is-live"><i aria-hidden="true" />{t("In modifica ora", "Editing now")}</span>}</div>
-            <strong>{i.title || t("Senza titolo", "Untitled")}</strong>
-            <small>{[i.event_date, `${i.views} ${t("visite", "visits")}`, `${i.rsvps} ${t("risposte", "replies")}`, t(`BeSpoke AI ${Math.max(0, i.assistant_limit - i.assistant_calls)} su ${i.assistant_limit} rimaste`, `BeSpoke AI ${Math.max(0, i.assistant_limit - i.assistant_calls)} of ${i.assistant_limit} left`)].filter(Boolean).join(" · ")}</small>
-            <div className="cu-links"><a href={`/api/admin/invitations/${i.id}/view`} target="_blank" rel="noopener">{i.edit_count >= 1 ? t("Anteprima bozza", "Draft preview") : t("Anteprima", "Preview")}</a>{i.edit_count >= 1 && <a href={`/i/${i.slug}`} target="_blank" rel="noopener">{t("Pagina pubblica", "Public page")}</a>}<a href={`/inviti/${i.id}/risposte`} target="_blank" rel="noopener">{t("Risposte", "Replies")}</a><button type="button" onClick={() => onOpenInvitations(u.id)}>{t("Nella lista inviti", "In the invitations list")}</button></div>
-          </article>
-        ))}
-        {d.planners.map((p) => (
-          <article key={p.id} className="cu-item">
-            <div className="cu-item-top"><span className="chip-pl"><BookOpen size={13} aria-hidden="true" />Planner</span><small>{p.invitation_id ? t("collegato", "linked") : t("da solo", "standalone")}</small></div>
-            <strong>{p.title || t("Senza titolo", "Untitled")}</strong>
-            <small>{[p.event_date, t(`${p.tasks_done}/${p.tasks} attività`, `${p.tasks_done}/${p.tasks} tasks`)].filter(Boolean).join(" · ")}</small>
-            <div className="cu-links"><a href={`/admin/planner/${p.id}`} target="_blank" rel="noopener">{t("Apri il planner", "Open the planner")}</a></div>
-          </article>
-        ))}
-        {d.pending.length + d.invitations.length + d.planners.length === 0 && <p className="hint">{t("Nessun invito, planner o acquisto.", "No invitations, planners or purchases.")}</p>}
-      </div>
+      <section className="dt-card">
+        <h3 className="dt-h">{t("Prodotti", "Products")}</h3>
+        {d.pending.length + d.invitations.length + d.planners.length === 0 ? (
+          <p className="dt-empty">{t("Nessun invito, Save the date, planner o acquisto.", "No invitations, save the dates, planners or purchases.")}</p>
+        ) : (
+          <table className="dt-table dt-prods">
+            <thead>
+              <tr>
+                <th className="c-kind">{t("Tipo", "Type")}</th>
+                <th>{t("Titolo", "Title")}</th>
+                <th className="c-st">{t("Stato", "Status")}</th>
+                <th className="hide-md">{t("Dettagli", "Details")}</th>
+                <th className="c-acts"><span className="sr-only">{t("Azioni", "Actions")}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.pending.map((p) => (
+                <tr key={p.id} className="is-pending">
+                  <td className="c-kind"><span className="dt-kind"><Ticket size={13} aria-hidden="true" />{productName(p.product, p.plan)}</span></td>
+                  <td className="dt-muted">{p.manual ? t(`Assegnato a mano · ${reasonName(p.manual.reason)}`, `Assigned by hand · ${reasonName(p.manual.reason)}`) : t("Dal negozio", "From the shop")}</td>
+                  <td className="c-st"><span className="dt-st is-draft">{t("Da attivare", "To activate")}</span></td>
+                  <td className="hide-md dt-muted">{fmtShort(p.created_at)}</td>
+                  <td className="c-acts">
+                    <button type="button" className="dt-ico" title={t("Ricorda via email", "Remind by email")} aria-label={t("Ricorda via email", "Remind by email")} onClick={sendLink} disabled={busy}><Send size={14} /></button>
+                    <button type="button" className="dt-ico is-danger" title={t("Togli", "Remove")} aria-label={t("Togli", "Remove")} onClick={() => removePending(p.id)} disabled={busy}><Trash2 size={14} /></button>
+                  </td>
+                </tr>
+              ))}
+              {d.invitations.map((i) => {
+                const std = i.tier === "save_the_date";
+                const live = i.edit_count >= 1;
+                return (
+                  <tr key={i.id}>
+                    <td className="c-kind"><span className="dt-kind">{std ? <CalendarHeart size={13} aria-hidden="true" /> : <Mail size={13} aria-hidden="true" />}{std ? "Save the date" : t("Invito", "Invitation")}</span></td>
+                    <td className="c-title"><b>{i.title || t("Senza titolo", "Untitled")}</b>{i.live && <span className="dt-editing">{t("sta modificando", "editing now")}</span>}</td>
+                    <td className="c-st"><span className={`dt-st is-${live ? "yes" : "draft"}`}>{live ? t("Online", "Live") : t("Non online", "Not live")}</span></td>
+                    <td className="hide-md dt-muted dt-ellip">{[i.event_date, `${i.views} ${t("visite", "visits")}`, std ? null : `${i.rsvps} ${t("risposte", "replies")}`, `AI ${Math.max(0, i.assistant_limit - i.assistant_calls)}/${i.assistant_limit}`].filter(Boolean).join(" · ")}</td>
+                    <td className="c-acts">
+                      <a className="dt-ico is-primary" href={`/editor/${i.id}`} target="_blank" rel="noopener" title={t("Modifica nel builder", "Edit in the builder")} aria-label={t("Modifica nel builder", "Edit in the builder")}><PenLine size={14} /></a>
+                      <a className="dt-ico" href={`/api/admin/invitations/${i.id}/view`} target="_blank" rel="noopener" title={t("Anteprima", "Preview")} aria-label={t("Anteprima", "Preview")}><Eye size={14} /></a>
+                      {live && <a className="dt-ico" href={`/${std ? "s" : "i"}/${i.slug}`} target="_blank" rel="noopener" title={t("Pagina pubblica", "Public page")} aria-label={t("Pagina pubblica", "Public page")}><Globe size={14} /></a>}
+                      {!std && <a className="dt-ico" href={`/inviti/${i.id}/risposte`} target="_blank" rel="noopener" title={t("Risposte", "Replies")} aria-label={t("Risposte", "Replies")}><ListChecks size={14} /></a>}
+                      <button type="button" className="dt-ico" title={t("Dettaglio nella console", "Details in the console")} aria-label={t("Dettaglio nella console", "Details in the console")} onClick={() => onOpenInvitations(u.id)}><ExternalLink size={14} /></button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {d.planners.map((p) => (
+                <tr key={p.id}>
+                  <td className="c-kind"><span className="dt-kind"><BookOpen size={13} aria-hidden="true" />Planner</span></td>
+                  <td className="c-title"><b>{p.title || t("Senza titolo", "Untitled")}</b></td>
+                  <td className="c-st"><span className="dt-st is-muted">{p.invitation_id ? t("Collegato", "Linked") : t("Da solo", "Standalone")}</span></td>
+                  <td className="hide-md dt-muted">{[p.event_date, t(`${p.tasks_done}/${p.tasks} attività`, `${p.tasks_done}/${p.tasks} tasks`)].filter(Boolean).join(" · ")}</td>
+                  <td className="c-acts"><a className="dt-ico" href={`/admin/planner/${p.id}`} target="_blank" rel="noopener" title={t("Apri il planner", "Open the planner")} aria-label={t("Apri il planner", "Open the planner")}><Eye size={14} /></a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
-      <div className="cu-two">
-        <Fold className="ac-card cu-grant" title={t("Assegna un acquisto", "Assign a purchase")}>
-          <p className="hint">{t("Compare nella sua area come «da attivare», come un acquisto dal negozio. Non entra negli ordini di Shopify.", "It appears in their account as «to activate», like a shop purchase. It doesn't go into Shopify orders.")}</p>
-          <div className="cu-seg" role="radiogroup" aria-label={t("Prodotto", "Product")}>
-            {([["invitation", t("Invito VIP", "VIP invitation"), t("tutti i template, planner e Save the date", "all templates, planner and save the date")], ["premium", t("Invito Premium", "Premium invitation"), t("tutti i template, senza planner", "all templates, no planner")], ["basic", t("Invito base", "Basic invitation"), t("solo non Premium", "non-Premium only")], ["planner", "Planner", t("organizza l'evento", "plans the event")], ["savethedate", "Save the date", t("solo il Save the date", "save the date only")]] as const).map(([v, label, hint]) => (
-              <button key={v} type="button" role="radio" aria-checked={product === v} className={product === v ? "is-on" : ""} onClick={() => setProduct(v)}><b>{label}</b><small>{hint}</small></button>
+      <div className="cu2-two">
+        <section className="dt-card cu2-grant">
+          <h3 className="dt-h">{t("Assegna un acquisto", "Assign a purchase")}</h3>
+          <p className="dt-note">{t("Compare nella sua area come «da attivare». Non entra negli ordini di Shopify.", "It appears in their account as «to activate». It doesn't go into Shopify orders.")}</p>
+          <div className="cu2-prod" role="radiogroup" aria-label={t("Prodotto", "Product")}>
+            {PRODUCTS.map(([v, label, hint]) => (
+              <button key={v} type="button" role="radio" aria-checked={product === v} className={product === v ? "is-on" : ""} onClick={() => setProduct(v)} title={hint}><b>{label}</b><small>{hint}</small></button>
             ))}
           </div>
-          <div className="cu-fields">
-            <label>{t("Quantità", "Quantity")}<input type="number" min={1} max={10} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></label>
-            <label>{t("Motivo", "Reason")}<select value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map((r) => <option key={r.id} value={r.id}>{t(r.it, r.en)}</option>)}</select></label>
+          <div className="cu2-row">
+            <label>{t("Quantità", "Quantity")}<input className="dt-select" type="number" min={1} max={10} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></label>
+            <label>{t("Motivo", "Reason")}<select className="dt-select" value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map((r) => <option key={r.id} value={r.id}>{t(r.it, r.en)}</option>)}</select></label>
           </div>
-          <label className="cu-check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t("Manda l'email con il link per attivarlo", "Send the email with the link to activate it")}</label>
-          <button type="button" className="btn solid" disabled={busy} onClick={grant}>{t("Assegna", "Assign")}</button>
-        </Fold>
+          <label className="cu2-check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t("Manda l'email con il link per attivarlo", "Send the email with the link to activate it")}</label>
+          <button type="button" className="dt-btn is-primary" disabled={busy} onClick={grant}>{t("Assegna", "Assign")}</button>
+        </section>
 
-        <Fold className="ac-card cu-history" title={t("Ordini", "Orders")} summary={String(d.orders.length)}>
-          {d.orders.length === 0 ? <p className="hint">{t("Nessun ordine.", "No orders.")}</p> : (
-            <ul>
-              {d.orders.map((o) => (
-                <li key={o.id}>
-                  <time>{fmtDate(o.created_at)}</time>
-                  <span className="cu-order"><b>{productName(o.product, o.plan)}</b>{o.manual ? <small>{t(`a mano, ${reasonName(o.manual.reason)}`, `by hand, ${reasonName(o.manual.reason)}`)}</small> : null}<CopyId value={o.id} /></span>
-                  <small>{o.invitation_id || o.planner_id ? t("attivato", "activated") : o.status === "paid" ? t("da attivare", "to activate") : t("in attesa", "pending")}</small>
-                </li>
-              ))}
-            </ul>
+        <section className="dt-card">
+          <h3 className="dt-h">{t("Ordini", "Orders")} <i>{d.orders.length}</i></h3>
+          {d.orders.length === 0 ? <p className="dt-empty">{t("Nessun ordine.", "No orders.")}</p> : (
+            <table className="dt-table dt-mini">
+              <tbody>
+                {d.orders.map((o) => (
+                  <tr key={o.id}>
+                    <td className="c-date">{fmtShort(o.created_at)}</td>
+                    <td><b>{productName(o.product, o.plan)}</b>{o.manual ? <small>{t(`a mano · ${reasonName(o.manual.reason)}`, `by hand · ${reasonName(o.manual.reason)}`)}</small> : null}</td>
+                    <td className="c-st"><span className={`dt-st is-${o.invitation_id || o.planner_id ? "yes" : "draft"}`}>{o.invitation_id || o.planner_id ? t("Attivato", "Activated") : o.status === "paid" ? t("Da attivare", "To activate") : t("In attesa", "Pending")}</span></td>
+                    <td className="c-id hide-sm"><CopyId value={o.id} keep={10} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
-        </Fold>
+        </section>
       </div>
     </div>
   );

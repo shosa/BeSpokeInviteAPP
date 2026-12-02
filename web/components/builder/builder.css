@@ -857,3 +857,6 @@ button.bl-crumb:hover { color: var(--brass); }
 .pub-note { margin: 0; font-size: 13.5px; color: #6b5a48; }
 @keyframes pubSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pub-step.is-active .pub-ico { animation: none; } }
+
+/* Builder aperto da un amministratore (console → Modifica nel builder). */
+.bl-app .bl-admin-bar { grid-column: 1 / -1; padding: 8px 16px; background: #5a1b23; color: #fff; font-size: 13px; text-align: center; }

@@ -84,7 +84,7 @@ export function registerAdminInvitations(app: FastifyInstance, requireAdmin: Gua
     if (!(await requireAdmin(req, reply))) return;
     if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Invito non trovato" });
     const { rows } = await pool.query(
-      `SELECT i.id, i.slug, i.status, i.created_at, i.views, i.edit_count, i.config, i.guests, i.planner,
+      `SELECT i.id, i.slug, i.status, i.created_at, i.views, i.edit_count, i.tier, i.config, i.guests, i.planner,
               i.assistant_calls, i.assistant_bonus, i.last_edit_at, i.last_published_at,
               (i.editor_seen_at > now() - interval '90 seconds') AS live, i.editor_seen_at,
               (i.edit_count >= 1 AND i.config IS DISTINCT FROM i.published_config) AS dirty,

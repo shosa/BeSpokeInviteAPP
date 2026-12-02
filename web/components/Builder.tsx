@@ -60,6 +60,7 @@ export type Manage = {
   assistantPack?: number; // richieste per pacchetto
   templateMusic?: string | null; // brano incluso nel template, copiato nell'invito alla creazione
   themeChange?: { available: boolean; locked: string[] }; // cambio di template: una sola volta per invito
+  adminEditing?: boolean; // aperto da un amministratore dalla console: l'invito è di un cliente
 };
 
 type MobileTab = "blocchi" | "anteprima" | "proprieta";
@@ -581,6 +582,9 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
 
   return (
     <div className={`bl-app is-${device} is-tab-${mobileTab}${locked ? " is-published" : ""}`}>
+      {initial.adminEditing && (
+        <div className="bl-admin-bar" role="status">{lang === "en" ? "Admin mode: you are editing a customer's invitation. Changes are saved for them; publish only if they asked you to." : "Modalità admin: stai modificando l'invito di un cliente. Le modifiche si salvano per lui; pubblica solo se te l'ha chiesto."}</div>
+      )}
       <header className="bl-top">
         <a href="/account" className="back-link" aria-label={L.back}><ArrowLeft size={16} aria-hidden="true" /><span className="bl-back-text">{L.back}</span></a>
         <h1 className="bl-title">{title}</h1>

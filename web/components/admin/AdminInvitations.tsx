@@ -9,7 +9,7 @@ import { useT } from "@/lib/lang";
 // Inviti dei clienti: ricerca, filtri (anche per attività nell'editor), dettaglio con la cronologia delle modifiche,
 // azioni (richieste AI, elimina con conferma dello slug).
 type Row = {
-  id: string; slug: string; status: "draft" | "paid"; created_at: string; views: number; edit_count: number;
+  id: string; slug: string; status: "draft" | "paid"; created_at: string; views: number; edit_count: number; tier?: string | null;
   model: string | null; theme: string | null; title: string | null; user_id: string; email: string; name: string;
   rsvps: number; guests: number;
   last_edit_at: string | null; last_published_at: string | null; live: boolean; dirty: boolean;
@@ -47,7 +47,7 @@ function ago(iso: string | null, en: boolean): string {
 const fmtEur = (cents: number, currency = "EUR") => new Intl.NumberFormat(loc(), { style: "currency", currency }).format(cents / 100);
 
 // tier="save_the_date": la stessa lista per la voce «Save the date» della console (gli inviti la escludono).
-export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier }: { initialUser?: string; onClearUser?: () => void; initialOpen?: string; tier?: "save_the_date" }) {
+export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier, onOpenChange }: { initialUser?: string; onClearUser?: () => void; initialOpen?: string; tier?: "save_the_date"; onOpenChange?: (id: string | undefined) => void }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | "paid" | "draft">("");
@@ -60,7 +60,7 @@ export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier }
   const en = t("it", "en") === "en";
 
   useEffect(() => setUser(initialUser ?? ""), [initialUser]);
-  useEffect(() => { if (initialOpen) setOpenId(initialOpen); }, [initialOpen]);
+  useEffect(() => { setOpenId(initialOpen ?? null); }, [initialOpen]);
 
   const load = useCallback(async (offset: number, append: boolean) => {
     setLoading(true);
@@ -114,7 +114,7 @@ export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier }
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className={openId === r.id ? "is-on" : ""} onClick={() => setOpenId(r.id)}>
+              <tr key={r.id} className={openId === r.id ? "is-on" : ""} onClick={() => { setOpenId(r.id); onOpenChange?.(r.id); }}>
                 <td>
                   <strong>{r.title || t("Senza titolo", "Untitled")}</strong>
                   <small>{r.slug}</small>
@@ -144,7 +144,7 @@ export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier }
         <button type="button" className="btn outline small adm-more" onClick={() => load(rows.length, true)}>{t("Carica altri", "Load more")}</button>
       )}
 
-      {openId && <InvitationDrawer id={openId} onClose={() => setOpenId(null)} onChanged={() => load(0, false)} />}
+      {openId && <InvitationDrawer id={openId} onClose={() => { setOpenId(null); onOpenChange?.(undefined); }} onChanged={() => load(0, false)} />}
     </div>
   );
 }
@@ -215,8 +215,10 @@ function InvitationDrawer({ id, onClose, onChanged }: { id: string; onClose: () 
           </dl>
 
           <div className="adm-actions">
+            {/* Modifica come il cliente, nel builder: per le correzioni che il cliente non riesce a fare. */}
+            <a className="btn solid small" href={`/editor/${d.id}`} target="_blank" rel="noopener"><PenLine size={15} aria-hidden="true" /> {t("Modifica nel builder", "Edit in the builder")}</a>
             <a className="btn outline small" href={`/api/admin/invitations/${d.id}/view`} target="_blank" rel="noopener"><ExternalLink size={15} aria-hidden="true" /> {d.edit_count >= 1 ? t("Anteprima bozza", "Draft preview") : t("Anteprima", "Preview")}</a>
-            {d.edit_count >= 1 && <a className="btn outline small" href={`/i/${d.slug}`} target="_blank" rel="noopener"><Globe size={15} aria-hidden="true" /> {t("Pagina pubblica", "Public page")}</a>}
+            {d.edit_count >= 1 && <a className="btn outline small" href={`/${d.tier === "save_the_date" ? "s" : "i"}/${d.slug}`} target="_blank" rel="noopener"><Globe size={15} aria-hidden="true" /> {t("Pagina pubblica", "Public page")}</a>}
             <button type="button" className="btn outline small" disabled={busy} onClick={() => setCalls(0)}>{t("Azzera richieste AI", "Reset AI requests")}</button>
             <button type="button" className="btn outline small" disabled={busy} onClick={() => setCalls(d.assistant_limit)}>{t("Esaurisci richieste AI", "Use up AI requests")}</button>
           </div>

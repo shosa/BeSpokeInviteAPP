@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { fmtDate } from "./format";
+import { useEffect, useMemo, useState } from "react";
+import { Download, Search, X } from "lucide-react";
+import { fmtDate, fmtShort } from "./format";
 import { useT } from "@/lib/lang";
 import { toast } from "sonner";
 import type { Go } from "./types";
@@ -83,8 +84,7 @@ export function AdminOrders({ go }: { go?: Go }) {
   const [filter, setFilter] = useState<Filter>("tutti");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<Group | null>(null);
-
+  
   useEffect(() => {
     fetch("/api/admin/orders").then((r) => (r.ok ? r.json() : [])).then(setRows).catch(() => setRows([]));
   }, []);
@@ -117,61 +117,54 @@ export function AdminOrders({ go }: { go?: Go }) {
     URL.revokeObjectURL(url);
   }
 
+  const counts = useMemo(() => {
+    const all = rows ?? [];
+    return { attivare: all.filter(isPending).length } as Partial<Record<Filter, number>>;
+  }, [rows]);
+  const current = open ? groups.find((g) => g.key === open) ?? null : null;
+
+  // Esc chiude il pannello del dettaglio.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   if (rows === null) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
 
   return (
-    <div className="ac-stack">
-      <div className="ac-toolbar">
-        <nav className="ac-segment" aria-label={t("Filtra ordini", "Filter orders")}>
+    <div className="dt-page">
+      <div className="dt-bar">
+        <div className="dt-chips" role="tablist" aria-label={t("Filtra ordini", "Filter orders")}>
           {FILTERS.map((f) => (
-            <button key={f.id} type="button" className={filter === f.id ? "is-on" : ""} onClick={() => setFilter(f.id)}>{t(f.label, f.en)}</button>
+            <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} className={filter === f.id ? "is-on" : ""} onClick={() => setFilter(f.id)}>
+              {t(f.label, f.en)}{counts[f.id] ? <i>{counts[f.id]}</i> : null}
+            </button>
           ))}
-        </nav>
-        <input className="ac-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Cerca per ID, email, nome, invito o riferimento", "Search by ID, email, name, invitation or reference")} aria-label={t("Cerca ordini", "Search orders")} />
-        <button type="button" className="btn outline small" onClick={exportCsv} disabled={shown.length === 0}>{t("Esporta CSV", "Export CSV")}</button>
+        </div>
+        <div className="dt-tools">
+          <label className="dt-search"><Search size={14} aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Cerca ID, email, nome, invito…", "Search ID, email, name, invitation…")} aria-label={t("Cerca ordini", "Search orders")} /></label>
+          <button type="button" className="dt-btn" onClick={exportCsv} disabled={shown.length === 0}><Download size={14} aria-hidden="true" />CSV</button>
+        </div>
       </div>
 
-      <p className="hint">{groups.length} {groups.length === 1 ? t("ordine", "order") : t("ordini", "orders")}</p>
-
-      {/* Telefono: una riga per ordine (cliente, prodotto, data, stato); il dettaglio si apre in un pannello dal basso. */}
-      {groups.length > 0 && (
-        <ul className="ord-list" aria-label={t("Ordini", "Orders")}>
-          {groups.map((g) => {
-            const st = statusOf(g, t);
-            const o = g.first;
-            return (
-              <li key={g.key}>
-                <button type="button" className="ord-item" onClick={() => setSheet(g)}>
-                  <span className="ord-main">
-                    <b>{o.user_name || o.email || "–"}</b>
-                    <small>{g.items.map((x) => productOf(x, t)).join(" + ")} · {isManual(o) ? t("a mano", "by hand") : o.source === "shopify" ? "Shopify" : t("prova", "test")} · {fmtDate(o.created_at)}</small>
-                  </span>
-                  <span className={`pill ${st.cls}`}>{st.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {sheet && (
-        <div className="ord-sheet-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setSheet(null); }}>
-          <div className="ord-sheet" role="dialog" aria-modal="true" aria-label={t("Dettaglio ordine", "Order details")}>
-            <div className="ord-sheet-head">
-              <div><b>{sheet.first.user_name || sheet.first.email || "–"}</b><small>{fmtDate(sheet.first.created_at)}</small></div>
-              <button type="button" className="ord-x" aria-label={t("Chiudi", "Close")} onClick={() => setSheet(null)}>×</button>
-            </div>
-            <GroupDetail g={sheet} go={go} t={t} />
-          </div>
-        </div>
-      )}
-
-      {shown.length === 0 ? (
-        <div className="ac-card"><p className="hint">{rows.length === 0 ? t("Nessun ordine ancora.", "No orders yet.") : t("Nessun ordine con questi filtri.", "No orders match these filters.")}</p></div>
-      ) : (
-        <div className="ac-card ac-table-wrap">
-          <table className="ac-table ac-orders">
+      <div className="dt-card">
+        <div className="dt-count">{groups.length} {groups.length === 1 ? t("ordine", "order") : t("ordini", "orders")}</div>
+        {groups.length === 0 ? (
+          <p className="dt-empty">{rows.length === 0 ? t("Nessun ordine ancora.", "No orders yet.") : t("Nessun ordine con questi filtri.", "No orders match these filters.")}</p>
+        ) : (
+          <table className="dt-table dt-orders">
             <thead>
-              <tr><th>{t("Data", "Date")}</th><th>{t("ID ordine", "Order ID")}</th><th>{t("Cliente", "Customer")}</th><th>{t("Invito", "Invitation")}</th><th>{t("Fonte", "Source")}</th><th>{t("Stato", "Status")}</th><th>{t("Prodotto", "Product")}</th></tr>
+              <tr>
+                <th className="c-date">{t("Data", "Date")}</th>
+                <th>{t("Cliente", "Customer")}</th>
+                <th className="c-prod">{t("Prodotti", "Products")}</th>
+                <th className="hide-md">{t("Invito", "Invitation")}</th>
+                <th className="c-src hide-sm">{t("Fonte", "Source")}</th>
+                <th className="c-st">{t("Stato", "Status")}</th>
+                <th className="c-id hide-md">{t("Ordine", "Order")}</th>
+              </tr>
             </thead>
             <tbody>
               {groups.map((g) => {
@@ -179,31 +172,36 @@ export function AdminOrders({ go }: { go?: Go }) {
                 const st = statusOf(g, t);
                 const inv = g.items.find((x) => x.invitation_id);
                 return (
-                <Fragment key={g.key}>
-                  <tr className={open === g.key ? "is-open" : ""} onClick={() => setOpen(open === g.key ? null : g.key)} aria-expanded={open === g.key}>
-                    <td>{fmtDate(o.created_at)}</td>
-                    <td><CopyId value={o.id.replace(/-.*$/, "") || o.id} /></td>
-                    <td>
-                      <b>{o.user_name || "–"}</b>
-                      <small className="ac-sub">{o.email ?? t("email sconosciuta", "unknown email")}</small>
-                    </td>
-                    <td>{inv?.title ?? <span className="hint">{t("nessun invito", "no invitation")}</span>}</td>
-                    <td><span className="ac-tag">{isManual(o) ? t("A mano", "By hand") : o.source === "shopify" ? "Shopify" : t("Prova", "Test")}</span></td>
-                    <td><span className={`pill ${st.cls}`}>{st.label}</span></td>
-                    <td>{g.items.map((x) => productOf(x, t)).join(" + ")}</td>
+                  <tr key={g.key} className={open === g.key ? "is-on" : ""} onClick={() => setOpen(open === g.key ? null : g.key)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setOpen(g.key); }}>
+                    <td className="c-date"><time dateTime={o.created_at}>{fmtShort(o.created_at)}</time></td>
+                    <td className="c-who"><b>{o.user_name || o.email || "–"}</b>{o.user_name && o.email ? <small>{o.email}</small> : null}</td>
+                    <td className="c-prod">{g.items.map((x) => <span key={x.id} className={`dt-tag is-${x.product ?? "invitation"}`}>{productOf(x, t)}</span>)}</td>
+                    <td className="hide-md dt-ellip">{inv?.title ?? <span className="dt-muted">–</span>}</td>
+                    <td className="c-src hide-sm"><span className="dt-muted">{isManual(o) ? t("A mano", "By hand") : o.source === "shopify" ? "Shopify" : t("Prova", "Test")}</span></td>
+                    <td className="c-st"><span className={`dt-st is-${st.cls}`}>{st.label}</span></td>
+                    <td className="c-id hide-md"><code>{o.id.replace(/-.*$/, "") || o.id}</code></td>
                   </tr>
-                  {open === g.key && (
-                    <tr className="ac-detail-row">
-                      <td colSpan={7}>
-                        <GroupDetail g={g} go={go} t={t} />
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
                 );
               })}
             </tbody>
           </table>
+        )}
+      </div>
+
+      {current && (
+        <div className="dt-drawer-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
+          <aside className="dt-drawer" role="dialog" aria-modal="true" aria-label={t("Dettaglio ordine", "Order details")}>
+            <header className="dt-drawer-head">
+              <div>
+                <small>{fmtDate(current.first.created_at)}</small>
+                <b>{current.first.user_name || current.first.email || "–"}</b>
+              </div>
+              <button type="button" className="dt-x" aria-label={t("Chiudi", "Close")} onClick={() => setOpen(null)}><X size={16} aria-hidden="true" /></button>
+            </header>
+            <div className="dt-drawer-body">
+              <GroupDetail g={current} go={go} t={t} />
+            </div>
+          </aside>
         </div>
       )}
     </div>
@@ -217,39 +215,40 @@ function GroupDetail({ g, go, t }: { g: Group; go?: Go; t: (it: string, en: stri
   const pending = g.items.some(isPending);
   return (
     <>
-      <dl className="ac-meta">
+      <dl className="dt-meta">
         <div><dt>{t("Cliente", "Customer")}</dt><dd>{o.user_name || "–"} · {o.email ?? "–"}</dd></div>
         <div><dt>{t("ID cliente", "Customer ID")}</dt><dd>{o.user_id ? <CopyId value={o.user_id} /> : "–"}</dd></div>
         <div><dt>{t("Creato", "Created")}</dt><dd>{fmtDate(o.created_at)}</dd></div>
         <div><dt>{t("Ordine su Shopify", "Order on Shopify")}</dt><dd>{o.status_url ? <a href={o.status_url} target="_blank" rel="noopener noreferrer">{t("Apri la pagina dell'ordine", "Open the order page")}</a> : "–"}</dd></div>
       </dl>
-      <div className="ord-items">
+      <div className="dt-parts">
         {g.items.map((x) => (
-          <div key={x.id} className="ord-part">
-            <div className="ord-part-head">
+          <section key={x.id} className="dt-part">
+            <div className="dt-part-head">
               <b>{productOf(x, t)}</b>
-              <span className={`pill ${isPending(x) ? "draft" : "yes"}`}>{isPending(x) ? t("Da attivare", "To activate") : t("Attivato", "Activated")}</span>
+              <span className={`dt-st is-${isPending(x) ? "draft" : "yes"}`}>{isPending(x) ? t("Da attivare", "To activate") : t("Attivato", "Activated")}</span>
             </div>
-            <dl className="ac-meta">
+            <dl className="dt-meta">
               <div><dt>{t("ID riga", "Line ID")}</dt><dd><CopyId value={x.id} keep={24} /></dd></div>
-              {x.product !== "planner" && <div><dt>{t("Invito", "Invitation")}</dt><dd>{x.invitation_id ? `${x.title ?? t("senza titolo", "untitled")} · ${(x.edit_count ?? 0) >= 1 ? t("online", "live") : t("mai pubblicato", "never published")}` : t("non creato", "not created")}</dd></div>}
+              {x.product !== "planner" && <div><dt>{t("Invito", "Invitation")}</dt><dd>{x.invitation_id ? `${x.title ?? t("senza titolo", "untitled")} · ${(x.edit_count ?? 0) >= 1 ? t("online", "live") : t("non online", "not live")}` : t("non creato", "not created")}</dd></div>}
               {x.invitation_id && x.assistant_limit != null && <div><dt>BeSpoke AI</dt><dd>{t(`${Math.max(0, x.assistant_limit - (x.assistant_calls ?? 0))} rimaste su ${x.assistant_limit}`, `${Math.max(0, x.assistant_limit - (x.assistant_calls ?? 0))} left of ${x.assistant_limit}`)}</dd></div>}
               {x.product === "planner" && <div><dt>Planner</dt><dd>{x.planner_id ? t("creato", "created") : t("non creato", "not created")}</dd></div>}
             </dl>
             {(x.invitation_id || x.planner_id) && (
-              <div className="ac-order-acts">
-                {x.invitation_id && <a className="btn outline small" href={`/api/admin/invitations/${x.invitation_id}/view`} target="_blank" rel="noopener">{t("Anteprima invito", "Invitation preview")}</a>}
-                {x.invitation_id && go && <button type="button" className="btn outline small" onClick={() => go("inviti", { invitationId: x.invitation_id! })}>{t("Dettaglio invito", "Invitation details")}</button>}
-                {x.planner_id && <a className="btn outline small" href={`/admin/planner/${x.planner_id}`} target="_blank" rel="noopener">{t("Apri planner", "Open planner")}</a>}
+              <div className="dt-acts">
+                {x.invitation_id && <a className="dt-btn is-primary" href={`/editor/${x.invitation_id}`} target="_blank" rel="noopener">{t("Modifica nel builder", "Edit in the builder")}</a>}
+                {x.invitation_id && <a className="dt-btn" href={`/api/admin/invitations/${x.invitation_id}/view`} target="_blank" rel="noopener">{t("Anteprima invito", "Invitation preview")}</a>}
+                {x.invitation_id && go && <button type="button" className="dt-btn" onClick={() => go("inviti", { invitationId: x.invitation_id! })}>{t("Dettaglio invito", "Invitation details")}</button>}
+                {x.planner_id && <a className="dt-btn" href={`/admin/planner/${x.planner_id}`} target="_blank" rel="noopener">{t("Apri planner", "Open planner")}</a>}
               </div>
             )}
-          </div>
+          </section>
         ))}
       </div>
       {o.user_id && (
-        <div className="ac-order-acts">
-          {go && <button type="button" className="btn outline small" onClick={() => go("clienti", { userId: o.user_id! })}>{t("Scheda cliente", "Customer profile")}</button>}
-          {pending && <button type="button" className="btn solid small" onClick={async () => { const r = await fetch(`/api/admin/users/${o.user_id}/access-link`, { method: "POST" }); if (r.ok) toast.success(t("Link di accesso rimandato.", "Sign-in link sent again.")); else toast.error(t("Email non inviata", "Email not sent")); }}>{t("Rimanda il link", "Resend the link")}</button>}
+        <div className="dt-acts">
+          {go && <button type="button" className="dt-btn" onClick={() => go("clienti", { userId: o.user_id! })}>{t("Scheda cliente", "Customer profile")}</button>}
+          {pending && <button type="button" className="dt-btn is-primary" onClick={async () => { const r = await fetch(`/api/admin/users/${o.user_id}/access-link`, { method: "POST" }); if (r.ok) toast.success(t("Link di accesso rimandato.", "Sign-in link sent again.")); else toast.error(t("Email non inviata", "Email not sent")); }}>{t("Rimanda il link", "Resend the link")}</button>}
         </div>
       )}
     </>

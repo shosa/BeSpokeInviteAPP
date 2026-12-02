@@ -40,7 +40,7 @@ const GROUPS: { title: Pair | null; items: { id: Tab; label: Pair; hint: Pair }[
       { id: "inviti", label: ["Inviti", "Invitations"], hint: ["Tutti gli inviti", "All invitations"] },
       { id: "savethedate", label: ["Save the date", "Save the dates"], hint: ["Tutti i Save the date", "All save the dates"] },
       { id: "planner", label: ["Planner", "Planners"], hint: ["Tutti i planner", "All planners"] },
-      { id: "template", label: ["Template", "Templates"], hint: ["Cosa scelgono i clienti", "What customers choose from"] },
+      { id: "template", label: ["Template Inviti", "Invitation templates"], hint: ["Cosa scelgono i clienti", "What customers choose from"] },
       { id: "template-std", label: ["Template Save the date", "Save the date templates"], hint: ["Stili dei Save the date, caricamento ZIP", "Save the date styles, ZIP upload"] },
       { id: "musica", label: ["Musica", "Music"], hint: ["Libreria brani", "Track library"] },
       { id: "file", label: ["File", "Files"], hint: ["Immagini caricate", "Uploaded images"] },
@@ -60,16 +60,55 @@ const ALL = GROUPS.flatMap((g) => g.items);
 const MAIN_TABS: Tab[] = ["panoramica", "ordini", "clienti"];
 const MORE_TABS = ALL.filter((x) => !MAIN_TABS.includes(x.id));
 
+// Indirizzi delle sezioni: /admin/<sezione>[/<id>]. L'elenco planner è /admin/planners (/admin/planner/<id> è
+// l'anteprima di un planner, una pagina a sé).
+const SLUG: Record<Tab, string> = {
+  panoramica: "", ordini: "ordini", clienti: "clienti", pro: "wedding-planner", inviti: "inviti", savethedate: "save-the-date",
+  planner: "planners", template: "template-inviti", "template-std": "template-save-the-date", musica: "musica", file: "file",
+  shopify: "shopify", email: "email", assistente: "bespoke-ai",
+};
+function parsePath(parts: string[]): { tab: Tab; id?: string } {
+  const tab = (Object.keys(SLUG) as Tab[]).find((k) => SLUG[k] === (parts[0] ?? "")) ?? "panoramica";
+  return { tab, id: parts[1] ? decodeURIComponent(parts[1]) : undefined };
+}
+const pathFor = (tab: Tab, id?: string) => `/admin${SLUG[tab] ? `/${SLUG[tab]}` : ""}${id ? `/${encodeURIComponent(id)}` : ""}`;
+
 // Console admin di Bespoke Invite.
-export function AdminConsole() {
+export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
   const tt = useT();
   const t = (p: Pair) => tt(p[0], p[1]);
-  const [tab, setTab] = useState<Tab>("panoramica");
+  const start = parsePath(initialPath);
+  const [tab, setTab] = useState<Tab>(start.tab);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [shopify, setShopify] = useState<ShopifyState | null>(null);
   const [clientId, setClientId] = useState<string | undefined>(undefined);
-  const [invitationId, setInvitationId] = useState<string | undefined>(undefined);
-  const [openUser, setOpenUser] = useState<string | undefined>(undefined);
+  const [invitationId, setInvitationId] = useState<string | undefined>(start.tab === "inviti" || start.tab === "savethedate" ? start.id : undefined);
+  const [openUser, setOpenUser] = useState<string | undefined>(start.tab === "clienti" ? start.id : undefined);
+
+  // Indietro e avanti del browser: la console torna alla sezione (e alla scheda) dell'indirizzo.
+  useEffect(() => {
+    const onPop = () => {
+      const parts = window.location.pathname.replace(/^\/admin\/?/, "").split("/").filter(Boolean);
+      const { tab: next, id } = parsePath(parts);
+      setTab(next);
+      setOpenUser(next === "clienti" ? id : undefined);
+      setInvitationId(next === "inviti" || next === "savethedate" ? id : undefined);
+      setClientId(undefined);
+      setSearching(false);
+      setMoreOpen(false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  // Ogni passaggio di sezione o di scheda diventa un indirizzo vero nella cronologia.
+  const pushPath = (next: Tab, id?: string) => {
+    const url = pathFor(next, id);
+    if (window.location.pathname !== url) window.history.pushState(null, "", url);
+  };
+  const openCustomer = (id: string | undefined) => {
+    setOpenUser(id);
+    pushPath("clienti", id);
+  };
   const [searching, setSearching] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -101,6 +140,7 @@ export function AdminConsole() {
   const go: Go = (next, target) => {
     if (next === "clienti") setOpenUser(target?.userId);
     if (next === "inviti") { setClientId(target?.userId); setInvitationId(target?.invitationId); }
+    pushPath(next, next === "clienti" ? target?.userId : next === "inviti" ? target?.invitationId : undefined);
     setTab(next);
     setSearching(false);
     setMoreOpen(false);
@@ -161,9 +201,9 @@ export function AdminConsole() {
         <div className="ac-body" key={tab}>
           {tab === "panoramica" && <AdminOverview go={go} />}
           {tab === "ordini" && <AdminOrders go={go} />}
-          {tab === "clienti" && <AdminUsers openId={openUser} onOpen={setOpenUser} onOpenInvitations={(id) => go("inviti", { userId: id })} />}
-          {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} />}
-          {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" />}
+          {tab === "clienti" && <AdminUsers openId={openUser} onOpen={openCustomer} onOpenInvitations={(id) => go("inviti", { userId: id })} />}
+          {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} onOpenChange={(id) => { setInvitationId(id); pushPath("inviti", id); }} />}
+          {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" initialOpen={invitationId} onOpenChange={(id) => { setInvitationId(id); pushPath("savethedate", id); }} />}
           {tab === "planner" && <AdminPlanners go={go} />}
           {tab === "pro" && <AdminPro />}
           {tab === "template" && (catalog ? <ThemesAdmin key="inv" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind !== "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
