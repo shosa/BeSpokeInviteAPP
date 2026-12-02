@@ -28,6 +28,7 @@ export function AssistantPanel({
   onApply,
   config,
   catalog,
+  unlimited = false,
 }: {
   topup?: boolean; // si possono ricaricare le richieste su Shopify
   pack?: number; // richieste per pacchetto
@@ -38,6 +39,7 @@ export function AssistantPanel({
   readOnly: boolean;
   limit: number;
   used: number;
+  unlimited?: boolean; // amministratore: richieste illimitate, non scalate al cliente
   onApply: (actions: Action[], allowed: { mediaAllowed: string[]; placesAllowed: string[] }) => number;
 }) {
   const it = lang !== "en";
@@ -45,7 +47,7 @@ export function AssistantPanel({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [remaining, setRemaining] = useState(Math.max(0, limit - used));
-  const out = remaining <= 0;
+  const out = !unlimited && remaining <= 0;
   const [buying, setBuying] = useState<"idle" | "busy" | "opened">("idle");
   const [buyError, setBuyError] = useState<string | null>(null);
 
@@ -197,7 +199,7 @@ export function AssistantPanel({
       <div className="as-counter" aria-live="polite">
         <span>{it ? "Richieste disponibili" : "Requests left"}</span>
         <strong key={remaining} className="as-tick">
-          {remaining} / {limit}
+          {unlimited ? (it ? "Illimitate (admin)" : "Unlimited (admin)") : `${remaining} / ${limit}`}
         </strong>
       </div>
 

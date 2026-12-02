@@ -411,6 +411,8 @@ export async function buildApp() {
       templateMusic: typeof inv.planner?.templateMusic === "string" ? inv.planner.templateMusic : null,
       assistantPack: Number(getShopifyIds().aiCreditsPerPack) || 20,
       assistantUsed: inv.assistant_calls ?? 0,
+      // Amministratore: BeSpoke AI senza limiti e senza consumare le richieste del cliente.
+      assistantUnlimited: user.role === "admin",
       catalog: c,
       hasRsvp: hasRsvp(c, inv.config),
       // Cambio di template dal builder: una sola volta per invito. locked: template Premium esclusi dall'invito base.
@@ -578,7 +580,7 @@ export async function buildApp() {
           );
         },
       },
-      { id: req.params.id, userId: user.id, body: req.body, lang: req.cookies.lang === "en" ? "en" : "it" },
+      { id: req.params.id, userId: user.id, body: req.body, lang: req.cookies.lang === "en" ? "en" : "it", unlimited: user.role === "admin" },
     );
     return reply.code(out.status).send(out.body);
   });

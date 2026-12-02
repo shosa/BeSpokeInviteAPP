@@ -336,6 +336,20 @@ describe("assistente: conteggio delle richieste", () => {
     assert.equal(out.status, 200);
     assert.equal((out.body as { remaining: number }).remaining, 19);
   });
+
+  it("l'amministratore non ha limiti e non consuma le richieste del cliente", async () => {
+    const shared = { ...invitation(), assistant_calls: SETTINGS.callLimit };
+    const model = fakeModel([
+      { content: [{ type: "tool_use", id: "t1", name: "setEvent", input: { key: "title", value: "Marco & Anna" } }], stop_reason: "tool_use" },
+      { content: [{ type: "text", text: "Fatto." }], stop_reason: "end_turn" },
+    ]);
+    const { d, recorded } = deps({ model, findOwned: async () => shared });
+    const out = await handleAssistant(d, { id: INV_ID, userId: OWNER, body: chat, unlimited: true });
+    assert.equal(out.status, 200);
+    assert.equal((out.body as { counted: boolean }).counted, false);
+    assert.equal((out.body as { unlimited?: boolean }).unlimited, true);
+    assert.equal(recorded.length, 1);
+  });
 });
 
 describe("assistente: campo di ricerca luoghi", () => {

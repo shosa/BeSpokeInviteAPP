@@ -341,7 +341,9 @@ function safeParse(s: string): unknown {
 
 type ToolOutcome = { text: string; error: boolean };
 
-export async function handleAssistant(deps: AssistantDeps, input: { id: string; userId: string; body: unknown; lang?: "it" | "en" }): Promise<AssistantOutcome> {
+// unlimited: richiesta di un amministratore (anche dal builder di un cliente): nessun limite e nessun credito del
+// cliente consumato; l'uso resta registrato nelle statistiche.
+export async function handleAssistant(deps: AssistantDeps, input: { id: string; userId: string; body: unknown; lang?: "it" | "en"; unlimited?: boolean }): Promise<AssistantOutcome> {
   const inv = await deps.findOwned(input.id, input.userId);
   if (!inv) return { status: 404, body: { error: "Invito non trovato" } };
   if (!deps.apiKey) return { status: 503, body: { error: "L'assistente non è attivo: manca la chiave del modello" } };
@@ -349,13 +351,14 @@ export async function handleAssistant(deps: AssistantDeps, input: { id: string; 
   // Risposta a una scelta dell'assistente: può essere gratuita (vedi sotto), ma a crediti finiti non si manda nulla.
   const free = inv.assistant_asked && inv.assistant_free_run < MAX_FREE_RUN;
   const limit = settings.callLimit + (inv.assistant_bonus ?? 0);
-  if (inv.assistant_calls >= limit) {
+  const unlimited = input.unlimited === true;
+  if (!unlimited && inv.assistant_calls >= limit) {
     return { status: 409, body: { error: "Hai usato tutte le richieste dell'assistente per questo invito" } };
   }
   const chat = parseChat(input.body);
   if (!chat) return { status: 400, body: { error: "Messaggio non valido" } };
-  const reserved = deps.reserveCall ? await deps.reserveCall(inv.id, limit) : false;
-  if (deps.reserveCall && !reserved) {
+  const reserved = deps.reserveCall && !unlimited ? await deps.reserveCall(inv.id, limit) : false;
+  if (deps.reserveCall && !unlimited && !reserved) {
     return { status: 409, body: { error: "Hai usato tutte le richieste dell'assistente per questo invito" } };
   }
 
@@ -533,7 +536,7 @@ export async function handleAssistant(deps: AssistantDeps, input: { id: string; 
   // non basta, perché l'assistente chiude spesso proponendo il passo successivo e quasi ogni messaggio risultava gratis.
   const asked = !refused && (choice !== undefined || placeAsk !== undefined);
   // Ogni modifica all'invito consuma una richiesta, anche se arriva rispondendo a una scelta: gratis solo le risposte senza modifiche.
-  const counted = !free || actions.length > 0;
+  const counted = !unlimited && (!free || actions.length > 0);
   await deps.recordUsage(inv.id, settings.model, usage, actions.length, { counted, asked, freeRun: counted ? 0 : inv.assistant_free_run + 1, reserved });
   return {
     status: 200,
@@ -542,6 +545,7 @@ export async function handleAssistant(deps: AssistantDeps, input: { id: string; 
       actions,
       usage,
       remaining: Math.max(0, limit - inv.assistant_calls - (counted ? 1 : 0)),
+      ...(unlimited ? { unlimited: true } : {}),
       counted,
       mediaAllowed: [...mediaAllowed],
       photosOffered: photosOffered(),
