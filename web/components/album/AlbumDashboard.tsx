@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { EVENT_TYPES, eventPhrases, type EventType } from "@inviteme/shared";
 import { DatePicker } from "@/components/ui/DatePicker";
+import { uploadAlbumCover } from "./image";
 import "./lightbox.css";
 import { Switch } from "@/components/ui/Switch";
 
@@ -15,7 +16,7 @@ type Lang = "it" | "en";
 export type AlbumData = {
   id: string; slug: string; url: string; title: string; eventDate: string | null; venue: string; eventType: string;
   uploadsOpen: boolean; guestGallery: boolean;
-  settings: { welcome: string; accent: string; printMessage: string };
+  settings: { welcome: string; accent: string; printMessage: string; cover: string | null };
   stats: { photos: number; hidden: number; guests: number; bytes: number; lastUpload: string | null };
   zipParts: number;
   limits: { photos: number | null };
@@ -466,6 +467,42 @@ function LayoutIcon({ id }: { id: Layout }) {
   return <svg {...common}><rect x="7" y="7" width="14" height="14" rx="2.5" /><rect x="25" y="7" width="14" height="14" rx="2.5" /><rect x="7" y="25" width="14" height="14" rx="2.5" /><rect x="25" y="25" width="14" height="14" rx="2.5" /></svg>;
 }
 
+// ───────── Foto di copertina della pagina degli ospiti ─────────
+function CoverCard({ a, t, en, onChange }: { a: AlbumData; t: T; en: boolean; onChange: (cover: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    const out = await uploadAlbumCover(a.id, file, en);
+    setBusy(false);
+    if (out.error) return toast.error(out.error);
+    onChange(out.cover ?? null);
+    toast.success(t("Foto di copertina aggiornata.", "Cover photo updated."));
+  }
+  async function remove() {
+    setBusy(true);
+    const res = await fetch(`/api/albums/${a.id}/cover`, { method: "DELETE" });
+    setBusy(false);
+    if (!res.ok) return toast.error(t("Operazione non riuscita", "Something went wrong"));
+    onChange(null);
+  }
+  return (
+    <section className="alb-card alb-cover-card">
+      <h2>{t("Foto di copertina", "Cover photo")}</h2>
+      <p className="hint">{t("La vedono gli ospiti appena aprono la pagina, sotto il titolo e prima del messaggio.", "Guests see it as soon as they open the page, under the title and before the message.")}</p>
+      <div className="alb-cover-row">
+        <span className="alb-cover-prev">{a.settings.cover ? <img src={a.settings.cover} alt="" /> : <Images size={26} aria-hidden="true" />}</span>
+        <div className="alb-acts">
+          <button type="button" className="btn solid small" disabled={busy} onClick={() => input.current?.click()}>{busy ? t("Carico…", "Uploading…") : a.settings.cover ? t("Cambia foto", "Change photo") : t("Scegli una foto", "Choose a photo")}</button>
+          {a.settings.cover && <button type="button" className="btn outline small" disabled={busy} onClick={remove}>{t("Togli", "Remove")}</button>}
+        </div>
+        <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+      </div>
+    </section>
+  );
+}
+
 // ───────── Impostazioni ─────────
 function SettingsTab({ a, t, lang, onSaved }: { a: AlbumData; t: T; lang: Lang; onSaved: (a: AlbumData) => void }) {
   const [title, setTitle] = useState(a.title);
@@ -520,6 +557,8 @@ function SettingsTab({ a, t, lang, onSaved }: { a: AlbumData; t: T; lang: Lang; 
           {link && <button type="button" className="btn outline small" disabled={busy} onClick={() => save({ link: linkBody(), sync: false })}>{t("Collega senza copiare", "Link without copying")}</button>}
         </div>
       </section>
+
+      <CoverCard a={a} t={t} en={lang === "en"} onChange={(cover) => onSaved({ ...a, settings: { ...a.settings, cover } })} />
 
       <section className="alb-card">
         <h2>{t("Pagina degli ospiti", "Guest page")}</h2>

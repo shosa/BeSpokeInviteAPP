@@ -171,3 +171,14 @@
   .alb-selbar { top: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { .alb-skel { animation: none; } .alb-photo img, .alb-strip-item img { transition: none; } }
+
+/* Foto di copertina (impostazioni) */
+.alb-cover-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 12px; }
+.alb-cover-prev { display: grid; place-items: center; width: 96px; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 999px 999px 12px 12px; background: var(--paper-deep); color: var(--ink-soft); }
+.alb-cover-prev img { width: 100%; height: 100%; object-fit: cover; }
+/* Attivazione: foto di copertina facoltativa */
+.alb-act-cover { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px; border: 1px dashed var(--line); border-radius: 18px; background: #fff; }
+.alb-act-cover .alb-cover-prev { width: 72px; }
+.alb-act-cover div { display: grid; gap: 4px; flex: 1 1 200px; }
+.alb-act-cover b { font-weight: 500; }
+.alb-act-cover small { color: var(--ink-soft); font-size: 13px; }

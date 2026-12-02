@@ -258,3 +258,13 @@
 .acx-album-empty i { position: absolute; inset: 0; background: #fff; border-radius: 3px; box-shadow: 0 8px 18px -10px rgba(20, 35, 60, 0.5); }
 .acx-album-empty i:first-child { transform: rotate(-8deg); }
 .acx-album-empty i:last-child { transform: rotate(5deg); }
+
+/* Sezioni a coppie: da computer due colonne (Inviti | Save the date, Planner | Album); da sola una sezione prende tutta la riga. */
+.acx { max-width: 1280px; }
+.acx-pair { display: grid; gap: 56px 44px; align-items: start; }
+.acx-pair:empty { display: none; }
+.acx-pair > .acx-section { min-width: 0; }
+@media (min-width: 1100px) {
+  .acx-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acx-pair > .acx-section:only-child { grid-column: 1 / -1; }
+}

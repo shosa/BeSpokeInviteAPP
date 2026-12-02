@@ -26,6 +26,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SLUG = /^[a-z2-9]{10}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
+const COVER = /^cover-[0-9a-f]{16}\.jpg$/;
 const ALBUM_DIR = path.join(MEDIA_DIR, ".albums");
 
 export const ALBUM_LIMITS = {
@@ -126,6 +127,8 @@ function settingsOf(a: Row) {
     welcome: typeof s.welcome === "string" ? s.welcome : "",
     accent: typeof s.accent === "string" && HEX.test(s.accent) ? s.accent : ACCENTS[0],
     printMessage: typeof s.printMessage === "string" ? s.printMessage : "",
+    // Foto di copertina della pagina degli ospiti (file nella cartella dell'album), null se non c'è.
+    cover: typeof s.cover === "string" && COVER.test(s.cover) ? `/api/album-covers/${a.id}/${s.cover}` : null,
   };
 }
 
@@ -360,6 +363,50 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     return ownerPayload(fresh!);
   });
 
+  // Foto di copertina della pagina degli ospiti: JPEG già ridotto dal browser (campo «photo»). Sostituisce la precedente.
+  app.post<{ Params: { id: string } }>("/api/albums/:id/cover", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const a = await ownedAlbum(req.params.id, user);
+    if (!a) return reply.code(404).send({ error: "Album non trovato" });
+    let photo: Buffer | null = null;
+    try {
+      const file = await req.file({ limits: { fileSize: ALBUM_LIMITS.photoBytes, files: 1 } });
+      if (file) {
+        photo = await file.toBuffer();
+        if (file.file.truncated) return reply.code(413).send({ error: "Foto troppo grande" });
+      }
+    } catch (e) {
+      if ((e as { code?: string }).code === "FST_REQ_FILE_TOO_LARGE") return reply.code(413).send({ error: "Foto troppo grande" });
+      throw e;
+    }
+    if (!photo || !jpegSize(photo)) return reply.code(415).send({ error: "Formato non supportato: carica una foto" });
+    const name = `cover-${randomBytes(8).toString("hex")}.jpg`;
+    await storageSave(a.id, name, photo);
+    const old = (a.settings ?? {}).cover;
+    await pool.query("UPDATE albums SET settings = settings || jsonb_build_object('cover', $2::text) WHERE id = $1", [a.id, name]);
+    if (typeof old === "string" && COVER.test(old)) await storageRemove(a.id, [old]);
+    return { cover: `/api/album-covers/${a.id}/${name}` };
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/albums/:id/cover", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const a = await ownedAlbum(req.params.id, user);
+    if (!a) return reply.code(404).send({ error: "Album non trovato" });
+    const old = (a.settings ?? {}).cover;
+    await pool.query("UPDATE albums SET settings = settings - 'cover' WHERE id = $1", [a.id]);
+    if (typeof old === "string" && COVER.test(old)) await storageRemove(a.id, [old]);
+    return { ok: true };
+  });
+
+  app.get<{ Params: { album: string; name: string } }>("/api/album-covers/:album/:name", async (req, reply) => {
+    if (!UUID.test(req.params.album) || !COVER.test(req.params.name)) return reply.code(404).send({ error: "File non trovato" });
+    const file = storagePath(req.params.album, req.params.name);
+    if (!fs.existsSync(file)) return reply.code(404).send({ error: "File non trovato" });
+    return reply.type("image/jpeg").header("Cache-Control", "public, max-age=31536000, immutable").header("X-Content-Type-Options", "nosniff").send(fs.createReadStream(file));
+  });
+
   // Foto (anche quelle nascoste), le più recenti prima; filtro per ospite. Alla prima pagina anche l'elenco degli ospiti.
   app.get<{ Params: { id: string }; Querystring: { offset?: string; guest?: string } }>("/api/albums/:id/photos", async (req, reply) => {
     const user = await requireUser(req, reply);
@@ -493,7 +540,7 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     const s = settingsOf(a);
     const { rows } = await pool.query("SELECT count(*) FILTER (WHERE NOT hidden)::int AS photos, count(DISTINCT guest_key)::int AS guests FROM album_photos WHERE album_id = $1", [a.id]);
     return {
-      title: a.title, eventDate: a.event_date_s, venue: a.venue, eventType: a.event_type, welcome: s.welcome, accent: s.accent,
+      title: a.title, eventDate: a.event_date_s, venue: a.venue, eventType: a.event_type, welcome: s.welcome, accent: s.accent, cover: s.cover,
       uploadsOpen: a.uploads_open, guestGallery: a.guest_gallery, photos: rows[0].photos, guests: rows[0].guests,
       limits: { photoBytes: ALBUM_LIMITS.photoBytes, perGuest: ALBUM_LIMITS.photosPerGuest },
       // Posti rimasti nell'album (null = illimitato): la pagina avvisa prima di caricare.

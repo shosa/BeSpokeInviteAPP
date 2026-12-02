@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Mail, PenLine } from "lucide-react";
+import { BookOpen, ImagePlus, Mail, PenLine } from "lucide-react";
 import { EVENT_TYPES, eventPhrases, type EventType } from "@inviteme/shared";
 import { DatePicker } from "@/components/ui/DatePicker";
 import "@/components/album/album.css";
+import { uploadAlbumCover } from "@/components/album/image";
 
 type Item = { id: string; title: string };
 type Source = "invitation" | "planner" | "manual";
@@ -24,6 +25,8 @@ export function AlbumActivate({ orderId, invitations, planners, lang }: { orderI
   const [eventDate, setEventDate] = useState("");
   const [venue, setVenue] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cover, setCover] = useState<File | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const ready = source === "invitation" ? Boolean(invitationId) : source === "planner" ? Boolean(plannerId) : Boolean(title.trim());
@@ -39,6 +42,11 @@ export function AlbumActivate({ orderId, invitations, planners, lang }: { orderI
     if (!res.ok || !out.albumId) {
       setBusy(false);
       return setError(out.error ?? t("Non è stato possibile aprire l'album. Riprova.", "Could not open the album. Try again."));
+    }
+    // La copertina si carica dopo, sull'album appena creato: se non riesce, l'album c'è comunque e la si cambia dalle impostazioni.
+    if (cover) {
+      const up = await uploadAlbumCover(out.albumId, cover, en);
+      if (up.error) setError(up.error);
     }
     router.push(`/album/${out.albumId}?nuovo=1`);
   }
@@ -99,6 +107,15 @@ export function AlbumActivate({ orderId, invitations, planners, lang }: { orderI
           </label>
         </div>
       )}
+      <label className="alb-act-cover">
+        <span className="alb-cover-prev">{coverUrl ? <img src={coverUrl} alt="" /> : <ImagePlus size={22} aria-hidden="true" />}</span>
+        <div>
+          <b>{t("Foto di copertina (facoltativa)", "Cover photo (optional)")}</b>
+          <small>{t("La vedono gli ospiti quando aprono la pagina dell'album.", "Guests see it when they open the album page.")}</small>
+        </div>
+        <span className="btn outline small">{cover ? t("Cambia", "Change") : t("Scegli", "Choose")}</span>
+        <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0] ?? null; setCover(f); setCoverUrl(f ? URL.createObjectURL(f) : null); }} />
+      </label>
       <p className="hint">{t("Potrai cambiare tutto anche dopo, dalle impostazioni dell'album.", "You can change everything later, from the album settings.")}</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button type="submit" className="btn solid" disabled={busy || !ready}>{busy ? t("Apro l'album…", "Opening the album…") : t("Apri l'album", "Open the album")}</button>

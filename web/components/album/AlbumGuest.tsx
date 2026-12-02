@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Camera, Check, ImagePlus, Loader2, Lock, PenLine, Trash2 } from "lucide-react";
 import { Lightbox } from "./AlbumDashboard";
+import { decodeImage as decode, toJpeg } from "./image";
 import "./lightbox.css";
 
 type Lang = "it" | "en";
 export type PublicAlbum = {
-  title: string; eventDate: string | null; venue: string; eventType: string; welcome: string; accent: string;
+  title: string; eventDate: string | null; venue: string; eventType: string; welcome: string; accent: string; cover: string | null;
   uploadsOpen: boolean; guestGallery: boolean; photos: number; guests: number;
   limits: { photoBytes: number; perGuest: number };
   remaining: number | null;
@@ -32,39 +33,6 @@ function guestKey(slug: string): string {
     const bytes = crypto.getRandomValues(new Uint8Array(24));
     return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   }
-}
-
-// Foto ridotta nel browser: JPEG con lato lungo al massimo 2560 px, più una miniatura. Ridisegnarla toglie anche i
-// metadati (posizione GPS compresa). L'orientamento della fotocamera è già applicato dal browser.
-async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
-  try {
-    return await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
-    const url = URL.createObjectURL(file);
-    try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      return img;
-    } finally {
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-  }
-}
-function toJpeg(src: ImageBitmap | HTMLImageElement, side: number, quality: number): Promise<Blob> {
-  const w0 = "naturalWidth" in src ? src.naturalWidth : src.width;
-  const h0 = "naturalHeight" in src ? src.naturalHeight : src.height;
-  const k = Math.min(1, side / Math.max(w0, h0));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(w0 * k));
-  canvas.height = Math.max(1, Math.round(h0 * k));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return Promise.reject(new Error("canvas"));
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("jpeg"))), "image/jpeg", quality));
 }
 
 function send(slug: string, form: FormData, onProgress: (p: number) => void): Promise<{ ok: boolean; status: number; body: { error?: string; full?: boolean } }> {
@@ -215,6 +183,7 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
         <h1>{a.title}</h1>
         {(dateLabel || a.venue) && <p className="ag-sub">{[dateLabel, a.venue].filter(Boolean).join(" · ")}</p>}
         <span className="ag-rule" aria-hidden="true" />
+        {a.cover && <img className="ag-cover" src={a.cover} alt="" />}
         <p className="ag-welcome">{a.welcome || t("Condividete con noi le foto di questa giornata: le raccogliamo tutte qui.", "Share your photos of this day with us: we're collecting them all here.")}</p>
       </header>
 
@@ -236,7 +205,7 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
             <>
               <div className="ag-up-btns">
                 <button type="button" className="ag-btn is-big" onClick={() => fileInput.current?.click()}><ImagePlus size={20} aria-hidden="true" />{t("Scegli le foto", "Choose photos")}</button>
-                <button type="button" className="ag-btn is-ghost" onClick={() => cameraInput.current?.click()}><Camera size={20} aria-hidden="true" />{t("Scatta ora", "Take a photo")}</button>
+                <button type="button" className="ag-btn is-ghost" onClick={() => cameraInput.current?.click()}><Camera size={20} aria-hidden="true" />{t("Scatta", "Snap")}</button>
               </div>
               <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
               <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />

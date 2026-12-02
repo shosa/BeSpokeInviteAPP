@@ -266,6 +266,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           </section>
         )}
 
+        {/* Da computer due colonne: Inviti e Save the date, poi Planner e Album. Una sezione da sola prende tutta la riga. */}
+        <div className="acx-pair">
         <section className="acx-section" id="inviti" aria-label={c.invitations}>
           <header className="acx-section-head"><h2>{c.invitations}</h2><span>{c.count(rows.length)}</span></header>
           {rows.length === 0 && <p className="hint">{c.noInv}</p>}
@@ -334,50 +336,6 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           )}
         </section>
 
-        <section className="acx-section is-plan" id="planner" aria-label={c.planners}>
-          <header className="acx-section-head"><h2>{c.planners}</h2><span>{c.plannersSub}</span></header>
-          <div className="acx-planners">
-            {planners.map((p) => {
-              const d = daysUntil(p.eventDate);
-              const taskPct = p.tasks ? Math.round((p.tasksDone / p.tasks) * 100) : 0;
-              const budPct = p.budgetCents ? Math.min(100, Math.round((p.spentCents / p.budgetCents) * 100)) : 0;
-              return (
-                <article key={p.id} className="acx-plan">
-                  <div className="acx-plan-top">
-                    <div><span className="acx-tag is-sage">{c.planTag}</span><h4>{p.title}</h4></div>
-                    {d !== null && d >= 0 && <span className="acx-days"><strong>{d}</strong><small>{c.days}</small></span>}
-                  </div>
-                  <div className="acx-bars">
-                    <div className="acx-bar-row"><span>{c.tasks}</span><span>{p.tasksDone} {c.of} {p.tasks}</span></div>
-                    <div className="acx-bar"><i style={{ width: `${taskPct}%` }} /></div>
-                    {p.budgetCents > 0 && (
-                      <>
-                        <div className="acx-bar-row"><span>{c.budget}</span><span>{euro(p.spentCents, lang)} {c.of} {euro(p.budgetCents, lang)}</span></div>
-                        <div className="acx-bar is-gold"><i style={{ width: `${budPct}%` }} /></div>
-                      </>
-                    )}
-                  </div>
-                  {p.invitation ? (
-                    <a className="acx-linked" href={`/inviti/${p.invitation.id}/risposte`}>
-                      <span className="acx-linked-thumb" style={{ background: p.invitation.themeColor }} aria-hidden="true" />
-                      <span><small>{c.linkedInv}</small><strong>{p.invitation.title} · {p.invitation.rsvps} {lang === "en" ? (p.invitation.rsvps === 1 ? "reply" : "replies") : (p.invitation.rsvps === 1 ? "risposta" : "risposte")}</strong></span>
-                    </a>
-                  ) : (
-                    <a className="acx-unlinked" href={`/planner/${p.id}`}>{Ico.link}{c.noLinked} · <strong>{c.link}</strong></a>
-                  )}
-                  <a className="acx-cta is-sage is-wide" href={`/planner/${p.id}`}>{c.openPlanner}</a>
-                </article>
-              );
-            })}
-            <a className="acx-plan-new" href={buyPlannerUrl}>
-              <span className="acx-plan-new-ico">{Ico.plus}</span>
-              <strong>{c.another}</strong>
-              <span>{c.anotherText}</span>
-              <em>{c.discover}</em>
-            </a>
-          </div>
-        </section>
-
         {stdRows.length > 0 && (
           <section className="acx-section is-std" id="save-the-date" aria-label="Save the date">
             <header className="acx-section-head"><h2>Save the date</h2><span>{en ? (stdRows.length === 1 ? "1 save the date" : `${stdRows.length} save the dates`) : stdRows.length === 1 ? "1 Save the date" : `${stdRows.length} Save the date`}</span></header>
@@ -415,6 +373,47 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           </section>
         )}
 
+        </div>
+        <div className="acx-pair">
+        {planners.length > 0 && (
+        <section className="acx-section is-plan" id="planner" aria-label={c.planners}>
+          <header className="acx-section-head"><h2>{c.planners}</h2><span>{c.plannersSub}</span></header>
+          <div className="acx-planners">
+            {planners.map((p) => {
+              const d = daysUntil(p.eventDate);
+              const taskPct = p.tasks ? Math.round((p.tasksDone / p.tasks) * 100) : 0;
+              const budPct = p.budgetCents ? Math.min(100, Math.round((p.spentCents / p.budgetCents) * 100)) : 0;
+              return (
+                <article key={p.id} className="acx-plan">
+                  <div className="acx-plan-top">
+                    <div><span className="acx-tag is-sage">{c.planTag}</span><h4>{p.title}</h4></div>
+                    {d !== null && d >= 0 && <span className="acx-days"><strong>{d}</strong><small>{c.days}</small></span>}
+                  </div>
+                  <div className="acx-bars">
+                    <div className="acx-bar-row"><span>{c.tasks}</span><span>{p.tasksDone} {c.of} {p.tasks}</span></div>
+                    <div className="acx-bar"><i style={{ width: `${taskPct}%` }} /></div>
+                    {p.budgetCents > 0 && (
+                      <>
+                        <div className="acx-bar-row"><span>{c.budget}</span><span>{euro(p.spentCents, lang)} {c.of} {euro(p.budgetCents, lang)}</span></div>
+                        <div className="acx-bar is-gold"><i style={{ width: `${budPct}%` }} /></div>
+                      </>
+                    )}
+                  </div>
+                  {p.invitation ? (
+                    <a className="acx-linked" href={`/inviti/${p.invitation.id}/risposte`}>
+                      <span className="acx-linked-thumb" style={{ background: p.invitation.themeColor }} aria-hidden="true" />
+                      <span><small>{c.linkedInv}</small><strong>{p.invitation.title} · {p.invitation.rsvps} {lang === "en" ? (p.invitation.rsvps === 1 ? "reply" : "replies") : (p.invitation.rsvps === 1 ? "risposta" : "risposte")}</strong></span>
+                    </a>
+                  ) : (
+                    <a className="acx-unlinked" href={`/planner/${p.id}`}>{Ico.link}{c.noLinked} · <strong>{c.link}</strong></a>
+                  )}
+                  <a className="acx-cta is-sage is-wide" href={`/planner/${p.id}`}>{c.openPlanner}</a>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+        )}
         {albums.length > 0 && (
           <section className="acx-section is-album" id="album" aria-label={en ? "Photo albums" : "Album fotografici"}>
             <header className="acx-section-head"><h2>{en ? "Photo albums" : "Album fotografici"}</h2><span>{en ? (albums.length === 1 ? "1 album" : `${albums.length} albums`) : albums.length === 1 ? "1 album" : `${albums.length} album`}</span></header>
@@ -445,6 +444,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             </div>
           </section>
         )}
+        </div>
       </main>
     </>
   );

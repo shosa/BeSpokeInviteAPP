@@ -54,3 +54,7 @@ body:has(.ag) { background: #f7f3ee; }
 @media (min-width: 640px) { .ag-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } }
 @media (max-width: 400px) { .ag-up-btns { grid-template-columns: 1fr; } .ag-name-row { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .ag-spin { animation: none; } }
+
+/* Foto di copertina scelta dal cliente: ad arco, tra il titolo e il messaggio. */
+.ag-cover { display: block; width: min(100%, 340px); aspect-ratio: 4 / 5; object-fit: cover; margin: 8px 0 6px; border-radius: 999px 999px 22px 22px; box-shadow: 0 26px 50px -30px rgba(60, 40, 20, 0.55); }
+@media (min-width: 640px) { .ag-cover { width: 360px; } }
