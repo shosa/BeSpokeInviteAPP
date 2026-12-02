@@ -21,9 +21,10 @@ function hideScrollbar(e: SyntheticEvent<HTMLIFrameElement>) {
   }
 }
 
-export function ThemePreview({ themeId, themeName, onClose, onChoose }: { themeId: string; themeName: string; onClose: () => void; onChoose: () => void }) {
+// std: template Save the date, senza busta: niente interruttore e niente testo sulla busta.
+export function ThemePreview({ themeId, themeName, onClose, onChoose, std = false }: { themeId: string; themeName: string; onClose: () => void; onChoose: () => void; std?: boolean }) {
   const t = useT();
-  const [cover, setCover] = useState(true);
+  const [cover, setCover] = useState(!std);
   const src = `/api/themes/${encodeURIComponent(themeId)}/anteprima?cover=${cover ? 1 : 0}`;
 
   // Pagina dietro bloccata mentre l'anteprima è aperta. Su iPhone, senza blocco, il tocco sull'invito diventava uno
@@ -59,11 +60,17 @@ export function ThemePreview({ themeId, themeName, onClose, onChoose }: { themeI
             <iframe title={`${t("Anteprima di", "Preview of")} ${themeName}`} src={src} onLoad={hideScrollbar} />
           </div>
           <div className="tp-side">
-            <label className="tp-toggle">
-              <span>{t("Busta", "Envelope")}</span>
-              <Switch checked={cover} onChange={setCover} ariaLabel={t("Mostra la busta", "Show the envelope")} />
-            </label>
-            <p className="hint">{t("Con la busta l'invito si apre come una lettera. Premi l'interruttore per vederlo senza busta.", "With the envelope the invitation opens like a letter. Use the switch to see it without the envelope.")}</p>
+            {std ? (
+              <p className="hint">{t("Una pagina sola, animata: foto, nomi, data e conto alla rovescia. Testi e foto li cambi tu nel builder.", "A single animated page: photo, names, date and countdown. You change texts and photos in the builder.")}</p>
+            ) : (
+              <>
+                <label className="tp-toggle">
+                  <span>{t("Busta", "Envelope")}</span>
+                  <Switch checked={cover} onChange={setCover} ariaLabel={t("Mostra la busta", "Show the envelope")} />
+                </label>
+                <p className="hint">{t("Con la busta l'invito si apre come una lettera. Premi l'interruttore per vederlo senza busta.", "With the envelope the invitation opens like a letter. Use the switch to see it without the envelope.")}</p>
+              </>
+            )}
             <button type="button" className="btn solid" onClick={onChoose}>{t("Scegli questo template", "Choose this template")}</button>
           </div>
         </div>

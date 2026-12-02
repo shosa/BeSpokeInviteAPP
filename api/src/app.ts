@@ -926,7 +926,7 @@ export async function buildApp() {
     // Lingua: ?lang= se c'è, altrimenti quella del sito (cookie).
     const lang = (q.lang ?? req.cookies.lang) === "en" ? "en" : "it";
     const seed = /^[a-z0-9]{1,12}$/i.test(q.s ?? "") ? (q.s as string) : "x";
-    return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store").send(quietScroll(previewShell(theme.manifest.id, lang === "en" ? theme.manifest.nameEn || theme.manifest.name : theme.manifest.name, lang, seed)));
+    return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store").send(quietScroll(previewShell(theme.manifest.id, lang === "en" ? theme.manifest.nameEn || theme.manifest.name : theme.manifest.name, lang, seed, theme.manifest.kind !== "savethedate")));
   });
 
   // Copertina statica di un tema per il carosello di scelta: la busta chiusa (poster del filmato), ridotta a 480 px.

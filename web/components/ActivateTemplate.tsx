@@ -146,7 +146,7 @@ export function ActivateTemplate({ orderId, templates, locked = [], categories =
       <p className="hint act-hint-foot">{t("Il template è solo il punto di partenza: testi, foto, colori e musica si cambiano nel builder.", "The template is just the starting point: texts, photos, colours and music can all be changed in the builder.")}</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       {busy && <CreatingOverlay done={done} />}
-      {previewOpen && selected && <ThemePreview themeId={selected.id} themeName={themeCopy(selected, lang)} onClose={() => setPreviewOpen(false)} onChoose={() => setPreviewOpen(false)} />}
+      {previewOpen && selected && <ThemePreview std={selected.kind === "savethedate"} themeId={selected.id} themeName={themeCopy(selected, lang)} onClose={() => setPreviewOpen(false)} onChoose={() => setPreviewOpen(false)} />}
     </div>
   );
 }

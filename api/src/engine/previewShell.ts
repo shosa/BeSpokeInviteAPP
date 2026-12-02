@@ -5,10 +5,11 @@ const LABEL = {
   en: { phone: "Phone", desktop: "Desktop", title: "Preview", envelope: "Show the envelope" },
 };
 
-export function previewShell(themeId: string, name: string, lang: "it" | "en", seed: string): string {
+// envelope = false: template senza busta (Save the date): niente interruttore della busta.
+export function previewShell(themeId: string, name: string, lang: "it" | "en", seed: string, envelope = true): string {
   const l = LABEL[lang];
   // La busta è visibile di default: la pagina demo la mostra con cover=1; l'interruttore passa a cover=0.
-  const src = `/api/themes/${themeId}/demo?lang=${lang}&s=${seed}&cover=1`;
+  const src = `/api/themes/${themeId}/demo?lang=${lang}&s=${seed}&cover=${envelope ? 1 : 0}`;
   const safeName = name.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
   return `<!doctype html>
 <html lang="${lang}">
@@ -43,7 +44,7 @@ export function previewShell(themeId: string, name: string, lang: "it" | "en", s
 <div class="bar" role="group" aria-label="${l.title}">
   <button type="button" data-mode="phone" aria-pressed="true">${l.phone}</button>
   <button type="button" data-mode="desktop" aria-pressed="false">${l.desktop}</button>
-  <button type="button" data-cover="on" aria-pressed="true">${l.envelope}</button>
+  ${envelope ? `<button type="button" data-cover="on" aria-pressed="true">${l.envelope}</button>` : ""}
 </div>
 <main class="stage" data-mode="phone">
   <div class="device"><iframe title="${safeName}" src="${src}" sandbox="allow-scripts"></iframe></div>
@@ -58,7 +59,7 @@ export function previewShell(themeId: string, name: string, lang: "it" | "en", s
     var stage = document.querySelector('.stage');
     var frame = document.querySelector('.device iframe');
     var cover = document.querySelector('[data-cover]');
-    cover.addEventListener('click', function () {
+    if (cover) cover.addEventListener('click', function () {
       var on = cover.getAttribute('aria-pressed') !== 'true';
       cover.setAttribute('aria-pressed', String(on));
       frame.src = frame.src.replace(/cover=[01]/, 'cover=' + (on ? '1' : '0'));
