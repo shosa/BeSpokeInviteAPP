@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BookOpen, Mail, PenLine } from "lucide-react";
 import { EVENT_TYPES, eventPhrases, type EventType } from "@inviteme/shared";
 import { DatePicker } from "@/components/ui/DatePicker";
+import "@/components/album/album.css";
 
 type Item = { id: string; title: string };
 type Source = "invitation" | "planner" | "manual";
