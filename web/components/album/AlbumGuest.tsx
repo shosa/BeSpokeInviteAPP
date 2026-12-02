@@ -177,13 +177,14 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
   const canUpload = a.uploadsOpen && !full;
 
   return (
-    <main className="ag" style={{ ["--ag-accent" as string]: a.accent }}>
+    <main className={`ag${a.cover ? " has-cover" : ""}`} style={{ ["--ag-accent" as string]: a.accent }}>
+      {/* Copertina: sfondo a tutto schermo che sfuma nella carta; il testo sta in un riquadro di vetro. */}
+      {a.cover && <div className="ag-bg" aria-hidden="true"><i style={{ backgroundImage: `url(${a.cover})` }} /></div>}
       <header className="ag-hero">
         <span className="ag-kicker">{t("Album fotografico", "Photo album")}</span>
         <h1>{a.title}</h1>
         {(dateLabel || a.venue) && <p className="ag-sub">{[dateLabel, a.venue].filter(Boolean).join(" · ")}</p>}
         <span className="ag-rule" aria-hidden="true" />
-        {a.cover && <img className="ag-cover" src={a.cover} alt="" />}
         <p className="ag-welcome">{a.welcome || t("Condividete con noi le foto di questa giornata: le raccogliamo tutte qui.", "Share your photos of this day with us: we're collecting them all here.")}</p>
       </header>
 

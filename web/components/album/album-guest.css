@@ -55,6 +55,21 @@ body:has(.ag) { background: #f7f3ee; }
 @media (max-width: 400px) { .ag-up-btns { grid-template-columns: 1fr; } .ag-name-row { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .ag-spin { animation: none; } }
 
-/* Foto di copertina scelta dal cliente: ad arco, tra il titolo e il messaggio. */
-.ag-cover { display: block; width: min(100%, 340px); aspect-ratio: 4 / 5; object-fit: cover; margin: 8px 0 6px; border-radius: 999px 999px 22px 22px; box-shadow: 0 26px 50px -30px rgba(60, 40, 20, 0.55); }
-@media (min-width: 640px) { .ag-cover { width: 360px; } }
+/* Foto di copertina: sfondo a tutto schermo, fermo mentre la pagina scorre, con un lento zoom e una sfumatura che la
+   fonde con la carta. Titolo e messaggio in un riquadro di vetro smerigliato con un filo nel colore dell'album. */
+.ag.has-cover { position: relative; isolation: isolate; }
+.ag-bg { position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 100svh; overflow: hidden; pointer-events: none; }
+.ag-bg i { position: absolute; inset: -6%; background-position: center 30%; background-size: cover; background-repeat: no-repeat; animation: agKen 32s ease-in-out infinite alternate; }
+.ag-bg::after { content: ""; position: absolute; inset: 0; background:
+  linear-gradient(180deg, rgba(20, 12, 6, 0.22) 0%, rgba(20, 12, 6, 0) 28%),
+  linear-gradient(180deg, rgba(247, 243, 238, 0) 0%, rgba(247, 243, 238, 0.06) 36%, rgba(247, 243, 238, 0.55) 58%, rgba(247, 243, 238, 0.92) 74%, #f7f3ee 84%, #f7f3ee 100%); }
+@keyframes agKen { from { transform: scale(1.02) translate3d(0, 0, 0); } to { transform: scale(1.14) translate3d(-1.8%, -1.2%, 0); } }
+.ag.has-cover .ag-hero { position: relative; margin-top: min(34svh, 300px); padding: 30px 22px 26px; border-radius: 30px;
+  background: rgba(252, 249, 245, 0.7); -webkit-backdrop-filter: blur(20px) saturate(1.25); backdrop-filter: blur(20px) saturate(1.25);
+  box-shadow: 0 34px 70px -40px rgba(40, 25, 10, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.65); animation: agRise 0.9s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.ag.has-cover .ag-hero::before { content: ""; position: absolute; inset: 7px; border-radius: 24px; border: 1px solid color-mix(in srgb, var(--ag-accent) 45%, transparent); pointer-events: none; }
+.ag.has-cover .ag-card { animation: agRise 0.9s 0.12s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes agRise { from { opacity: 0; transform: translateY(18px); } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .ag.has-cover .ag-hero { background: rgba(252, 249, 245, 0.92); } }
+@media (min-width: 760px) { .ag.has-cover .ag-hero { margin-top: min(30svh, 280px); padding: 40px 36px 32px; } }
+@media (prefers-reduced-motion: reduce) { .ag-bg i, .ag.has-cover .ag-hero, .ag.has-cover .ag-card { animation: none; } }
