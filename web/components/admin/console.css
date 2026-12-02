@@ -964,3 +964,44 @@ span.adm-pill.is-live { align-items: center; padding-left: 9px; }
   .dt-table td, .dt-table th { padding-left: 8px; padding-right: 8px; }
   .dt-drawer { width: 100vw; }
 }
+
+/* Pagina di un ordine (/admin/ordini/<id>) */
+.ordp-head { padding: 14px; }
+.ordp-id small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-soft); }
+.ordp-id h2 { margin: 4px 0 8px; font: 400 22px/1.2 var(--font-display), Georgia, serif; }
+.ordp-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ordp-tags .dt-st { margin-left: 6px; }
+.ordp-body { display: grid; gap: 12px; padding: 14px; }
+.ordp-body .dt-meta { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.ordp-body .dt-parts { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+@media (max-width: 760px) { .ordp-body .dt-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ordp-body .dt-parts { grid-template-columns: minmax(0, 1fr); } }
+
+/* Inviti, Save the date e planner: stesse tabelle e pagine di ordini e clienti */
+.dt-invs .c-st { width: 140px; }
+.dt-invs .c-date { width: 110px; }
+.dt-invs .c-num, .dt-pls .c-num { width: 72px; text-align: right; }
+.dt-invs th.c-num, .dt-pls th.c-num { text-align: right; }
+.dt-pls .c-date { width: 104px; }
+.dt-pls .c-prog { width: 150px; }
+.dt-progress { display: block; height: 6px; border-radius: 99px; background: var(--paper-deep); overflow: hidden; }
+.dt-progress i { display: block; height: 100%; background: #3f8f5a; border-radius: inherit; }
+.dt-progress.is-inline { display: inline-block; width: 80px; vertical-align: middle; margin-right: 8px; }
+.dt-prog-n { display: inline !important; font-size: 11.5px; }
+.dt-st.is-live::before { background: #3f8f5a; box-shadow: 0 0 0 3px rgba(63, 143, 90, 0.2); }
+.dt-link { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--brass); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ordp-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ordp-id { min-width: 0; flex: 1 1 280px; }
+.ordp-id code { font-size: 11.5px; }
+.ordp-acts { align-self: center; }
+.dt-mini .c-when { width: 150px; color: var(--ink-soft); font-size: 12px; }
+.dt-danger { border-color: #ecc9c0; }
+.dt-danger .dt-h { color: #a3301a; }
+.dt-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.dt-btn.is-danger { background: #a3301a; border-color: #a3301a; color: #fff; justify-self: start; }
+.dt-btn.is-danger:disabled { opacity: 0.4; }
+.dt-chips button svg { flex: none; }
+@media (max-width: 760px) {
+  .dt-invs .c-st { width: 118px; }
+  .dt-pls .c-date { width: 92px; }
+  .dt-mini .c-when { width: 110px; }
+}

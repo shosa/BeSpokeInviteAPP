@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Fold } from "./Fold";
 import { toast } from "sonner";
-import { ExternalLink, Globe, PenLine, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, Eye, Globe, ListChecks, PenLine, Search, Trash2, X } from "lucide-react";
 import { useT } from "@/lib/lang";
+import { fmtShort } from "./format";
+import type { Go } from "./types";
 
 // Inviti dei clienti: ricerca, filtri (anche per attività nell'editor), dettaglio con la cronologia delle modifiche,
 // azioni (richieste AI, elimina con conferma dello slug).
@@ -47,7 +48,7 @@ function ago(iso: string | null, en: boolean): string {
 const fmtEur = (cents: number, currency = "EUR") => new Intl.NumberFormat(loc(), { style: "currency", currency }).format(cents / 100);
 
 // tier="save_the_date": la stessa lista per la voce «Save the date» della console (gli inviti la escludono).
-export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier, onOpenChange }: { initialUser?: string; onClearUser?: () => void; initialOpen?: string; tier?: "save_the_date"; onOpenChange?: (id: string | undefined) => void }) {
+export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier, onOpenChange, go }: { initialUser?: string; onClearUser?: () => void; initialOpen?: string; tier?: "save_the_date"; onOpenChange?: (id: string | undefined) => void; go?: Go }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | "paid" | "draft">("");
@@ -76,100 +77,100 @@ export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier, 
     const data = (await res.json()) as { rows: Row[]; hasMore: boolean };
     setRows((r) => (append ? [...r, ...data.rows] : data.rows));
     setHasMore(data.hasMore);
-  }, [q, status, user, activity]);
+  }, [q, status, user, activity, tier]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const timer = setTimeout(() => load(0, false), 250);
     return () => clearTimeout(timer);
   }, [load]);
 
+  const std = tier === "save_the_date";
+  const open = (id: string | null) => { setOpenId(id); onOpenChange?.(id ?? undefined); window.scrollTo({ top: 0 }); };
+  if (openId) return <InvitationPage id={openId} std={std} go={go} onBack={() => open(null)} onChanged={() => load(0, false)} />;
+
+  const ACTIVITY = [["", "Tutti", "All"], ["live", "In modifica ora", "Editing now"], ["dirty", "Da pubblicare", "To publish"], ["never", "Non online", "Not live"], ["stale", "Fermi da 7 giorni", "Idle 7 days"]] as const;
   return (
-    <div className="adm-stack">
-      <div className="adm-toolbar">
-        <label className="adm-search">
-          <Search size={16} aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Cerca per titolo, slug, email o id", "Search by title, slug, email or id")} aria-label={t("Cerca inviti", "Search invitations")} />
-        </label>
-        <div className="adm-seg" role="group" aria-label={t("Stato", "Status")}>
-          {([["", "Tutti", "All"], ["paid", "Pagati", "Paid"], ["draft", "Bozze", "Drafts"]] as const).map(([v, label, en]) => (
-            <button key={v} type="button" className={status === v ? "is-on" : ""} aria-pressed={status === v} onClick={() => setStatus(v)}>{t(label, en)}</button>
+    <div className="dt-page">
+      <div className="dt-bar">
+        <div className="dt-chips" role="tablist" aria-label={t("Attività nell'editor", "Editor activity")}>
+          {ACTIVITY.map(([v, label, enl]) => (
+            <button key={v} type="button" role="tab" aria-selected={activity === v} className={activity === v ? "is-on" : ""} onClick={() => setActivity(v)}>{t(label, enl)}</button>
           ))}
+          {user && <button type="button" className="is-on" onClick={() => { setUser(""); onClearUser?.(); }}>{t("Solo di un cliente", "One customer only")} <X size={12} aria-hidden="true" /></button>}
         </div>
-        <div className="adm-seg" role="group" aria-label={t("Attività nell'editor", "Editor activity")}>
-          {([["", "Ogni attività", "Any activity"], ["live", "In modifica ora", "Editing now"], ["dirty", "Modifiche non pubblicate", "Unpublished changes"], ["never", "Non online", "Not live"], ["stale", "Fermi da 7 giorni", "Idle 7 days"]] as const).map(([v, label, enl]) => (
-            <button key={v} type="button" className={activity === v ? "is-on" : ""} aria-pressed={activity === v} onClick={() => setActivity(v)}>{t(label, enl)}</button>
-          ))}
+        <div className="dt-tools">
+          <select className="dt-select" value={status} onChange={(e) => setStatus(e.target.value as "" | "paid" | "draft")} aria-label={t("Stato", "Status")}>
+            <option value="">{t("Pagati e bozze", "Paid and drafts")}</option>
+            <option value="paid">{t("Pagati", "Paid")}</option>
+            <option value="draft">{t("Bozze", "Drafts")}</option>
+          </select>
+          <label className="dt-search"><Search size={14} aria-hidden="true" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Cerca titolo, link, email o ID…", "Search title, link, email or ID…")} aria-label={t("Cerca", "Search")} /></label>
         </div>
-        {user && (
-          <button type="button" className="adm-chip" onClick={() => { setUser(""); onClearUser?.(); }}>
-            {t("Solo di un cliente", "One customer only")} <X size={14} aria-hidden="true" />
-          </button>
+      </div>
+
+      <div className="dt-card">
+        <div className="dt-count">{loading && rows.length === 0 ? t("Caricamento…", "Loading…") : `${rows.length}${hasMore ? "+" : ""} ${std ? "Save the date" : rows.length === 1 ? t("invito", "invitation") : t("inviti", "invitations")}`}</div>
+        {!loading && rows.length === 0 ? <p className="dt-empty">{t("Nessun risultato con questi filtri.", "Nothing matches these filters.")}</p> : (
+          <table className="dt-table dt-invs">
+            <thead>
+              <tr>
+                <th>{std ? "Save the date" : t("Invito", "Invitation")}</th>
+                <th className="hide-sm">{t("Cliente", "Customer")}</th>
+                <th className="c-st">{t("Stato", "Status")}</th>
+                <th className="c-date hide-md">{t("Ultima modifica", "Last edit")}</th>
+                <th className="c-date hide-md">{t("Creato", "Created")}</th>
+                <th className="c-num hide-sm">{t("Visite", "Visits")}</th>
+                {!std && <th className="c-num hide-sm">{t("Risposte", "Replies")}</th>}
+                <th className="c-num hide-md">AI</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const st = r.live ? ["live", t("In modifica ora", "Editing now")] : r.dirty ? ["draft", t("Da pubblicare", "To publish")] : r.edit_count >= 1 ? ["yes", t("Online", "Live")] : ["muted", r.status === "paid" ? t("Non online", "Not live") : t("Bozza", "Draft")];
+                return (
+                  <tr key={r.id} onClick={() => open(r.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") open(r.id); }}>
+                    <td><b>{r.title || t("Senza titolo", "Untitled")}</b><small>{r.slug}</small></td>
+                    <td className="hide-sm"><b>{r.name || r.email}</b>{r.name ? <small>{r.email}</small> : null}</td>
+                    <td className="c-st"><span className={`dt-st is-${st[0]}`}>{st[1]}</span></td>
+                    <td className="c-date hide-md">{ago(r.last_edit_at, en)}</td>
+                    <td className="c-date hide-md">{fmtShort(r.created_at)}</td>
+                    <td className="c-num hide-sm">{r.views}</td>
+                    {!std && <td className="c-num hide-sm">{r.rsvps}</td>}
+                    <td className="c-num hide-md" title={t("Richieste rimaste su disponibili", "Requests left of available")}>{Math.max(0, r.assistant_limit - r.assistant_calls)}/{r.assistant_limit}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </div>
-
-      <div className="adm-table-wrap">
-        <table className="adm-table">
-          <thead>
-            <tr><th>{t("Invito", "Invitation")}</th><th>{t("Cliente", "Customer")}</th><th>{t("Stato", "Status")}</th><th>{t("Ultima modifica", "Last edit")}</th><th>{t("Creato", "Created")}</th><th className="num">{t("Visite", "Visits")}</th><th className="num">{t("Risposte", "Replies")}</th><th className="num">BeSpoke AI</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className={openId === r.id ? "is-on" : ""} onClick={() => { setOpenId(r.id); onOpenChange?.(r.id); }}>
-                <td>
-                  <strong>{r.title || t("Senza titolo", "Untitled")}</strong>
-                  <small>{r.slug}</small>
-                  {/* Anteprima riservata all'admin: si apre anche se l'invito non è pubblicato. */}
-                  <a className="adm-open" href={`/api/admin/invitations/${r.id}/view`} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}><ExternalLink size={13} aria-hidden="true" />{t("Apri", "Open")}</a>
-                </td>
-                <td><span className="adm-mail">{r.email}</span></td>
-                <td>
-                  {r.live ? <span className="adm-pill is-live"><i aria-hidden="true" />{t("In modifica ora", "Editing now")}</span>
-                    : r.dirty ? <span className="adm-pill is-dirty">{t("Da pubblicare", "To publish")}</span>
-                    : r.edit_count >= 1 ? <span className="adm-pill is-paid">{t("Online", "Live")}</span>
-                    : <span className="adm-pill is-draft">{r.status === "paid" ? t("Non online", "Not live") : t("Bozza", "Draft")}</span>}
-                </td>
-                <td><span className="adm-ago">{ago(r.last_edit_at, en)}</span>{r.last_published_at && <small>{t("pubbl.", "publ.")} {ago(r.last_published_at, en)}</small>}</td>
-                <td>{fmtDate(r.created_at)}</td>
-                <td className="num">{r.views}</td>
-                <td className="num">{r.rsvps}</td>
-                <td className="num" title={t("Richieste rimaste su disponibili", "Requests left of available")}>{Math.max(0, r.assistant_limit - r.assistant_calls)}/{r.assistant_limit}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!loading && rows.length === 0 && <p className="adm-empty">{t("Nessun invito con questi filtri.", "No invitations match these filters.")}</p>}
-        {loading && <p className="adm-empty">{t("Caricamento…", "Loading…")}</p>}
-      </div>
-      {hasMore && (
-        <button type="button" className="btn outline small adm-more" onClick={() => load(rows.length, true)}>{t("Carica altri", "Load more")}</button>
-      )}
-
-      {openId && <InvitationDrawer id={openId} onClose={() => { setOpenId(null); onOpenChange?.(undefined); }} onChanged={() => load(0, false)} />}
+      {hasMore && <button type="button" className="dt-btn" style={{ justifySelf: "center" }} disabled={loading} onClick={() => load(rows.length, true)}>{t("Carica altri", "Load more")}</button>}
     </div>
   );
 }
 
-function InvitationDrawer({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+// Pagina di un invito o di un Save the date (/admin/inviti/<id>, /admin/save-the-date/<id>).
+function InvitationPage({ id, std, go, onBack, onChanged }: { id: string; std: boolean; go?: Go; onBack: () => void; onChanged: () => void }) {
   const t = useT();
+  const en = t("it", "en") === "en";
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
 
   const fetchDetail = useCallback(async () => {
-    setD(null);
     setErr(null);
     const res = await fetch(`/api/admin/invitations/${id}`);
-    if (!res.ok) return setErr(t("Invito non trovato", "Invitation not found"));
+    if (!res.ok) return setErr(t("Non trovato", "Not found"));
     setD((await res.json()) as Detail);
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    setD(null);
     fetchDetail();
     setConfirm("");
   }, [fetchDetail]);
 
-  // Richieste di BeSpoke AI usate: azzera (tutte di nuovo disponibili) o esaurisce (per provare la ricarica).
   async function setCalls(n: number) {
     setBusy(true);
     const res = await fetch(`/api/admin/invitations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assistantCalls: n }) });
@@ -186,87 +187,102 @@ function InvitationDrawer({ id, onClose, onChanged }: { id: string; onClose: () 
     const data = (await res.json().catch(() => ({}))) as { error?: string; removedFiles?: number };
     setBusy(false);
     if (!res.ok) return toast.error(data.error ?? t("Eliminazione non riuscita", "Delete failed"));
-    toast.success(t(`Invito eliminato${data.removedFiles ? `, con ${data.removedFiles} foto non più usate` : ""}.`, `Invitation deleted${data.removedFiles ? `, with ${data.removedFiles} unused photos` : ""}.`));
+    toast.success(t(`Eliminato${data.removedFiles ? `, con ${data.removedFiles} foto non più usate` : ""}.`, `Deleted${data.removedFiles ? `, with ${data.removedFiles} unused photos` : ""}.`));
     onChanged();
-    onClose();
+    onBack();
   }
 
+  const back = <button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{std ? t("Tutti i Save the date", "All save the dates") : t("Tutti gli inviti", "All invitations")}</button>;
+  if (err) return <div className="dt-page">{back}<div className="dt-card"><p className="dt-empty">{err}</p></div></div>;
+  if (!d) return <div className="dt-page">{back}<p className="hint">{t("Caricamento…", "Loading…")}</p></div>;
+  const isStd = d.tier === "save_the_date";
+  const live = d.edit_count >= 1;
+  const st = d.live ? ["live", t("In modifica ora", "Editing now")] : d.dirty ? ["draft", t("Da pubblicare", "To publish")] : live ? ["yes", t("Online", "Live")] : ["muted", d.status === "paid" ? t("Non online", "Not live") : t("Bozza", "Draft")];
+
   return (
-    <aside className="adm-drawer" role="dialog" aria-modal="true" aria-label={t("Dettaglio invito", "Invitation detail")}>
-      <div className="adm-drawer-head">
-        <h2>{d?.config.event?.title ? String(d.config.event.title) : d?.slug ?? t("Invito", "Invitation")}</h2>
-        <button type="button" className="bl-icon" aria-label={t("Chiudi", "Close")} onClick={onClose}><X size={18} /></button>
-      </div>
-      {err && <p className="form-error">{err}</p>}
-      {!d && !err && <p className="hint">{t("Caricamento…", "Loading…")}</p>}
-      {d && (
-        <div className="adm-drawer-body">
-          <dl className="adm-facts">
-            <div><dt>{t("Stato", "Status")}</dt><dd><span className={`adm-pill ${d.status === "paid" ? "is-paid" : "is-draft"}`}>{d.status === "paid" ? t("Pagato", "Paid") : t("Bozza", "Draft")}</span></dd></div>
-            <div><dt>{t("Cliente", "Customer")}</dt><dd>{d.name || "—"} · {d.email}</dd></div>
-            <div><dt>{t("Modello", "Model")}</dt><dd>{d.model ?? "—"}</dd></div>
-            <div><dt>{t("Tema", "Style")}</dt><dd>{d.theme ?? "—"}</dd></div>
-            <div><dt>{t("Creato", "Created")}</dt><dd>{fmtDate(d.created_at)}</dd></div>
-            <div><dt>{t("Visite", "Visits")}</dt><dd>{d.views}</dd></div>
-            <div><dt>{t("Editor", "Editor")}</dt><dd>{d.live ? <span className="adm-pill is-live"><i aria-hidden="true" />{t("In modifica ora", "Editing now")}</span> : t(`Ultima modifica ${ago(d.last_edit_at, t("it", "en") === "en")}`, `Last edit ${ago(d.last_edit_at, true)}`)}</dd></div>
-            <div><dt>{t("Pubblicazione", "Publishing")}</dt><dd>{d.edit_count >= 1 ? `${d.dirty ? t("Modifiche da pubblicare · ", "Changes to publish · ") : ""}${t(`${d.edit_count} ${d.edit_count === 1 ? "volta" : "volte"}`, `${d.edit_count} ${d.edit_count === 1 ? "time" : "times"}`)}${d.last_published_at ? ` · ${ago(d.last_published_at, t("it", "en") === "en")}` : ""}` : t("Non online", "Not live")}</dd></div>
-            <div><dt>{t("Wizard iniziale", "Setup wizard")}</dt><dd>{d.planner?.setupDone ? t("Completato", "Done") : t("Non completato", "Not done")}</dd></div>
-            <div><dt>BeSpoke AI</dt><dd>{t(`${Math.max(0, d.assistant_limit - d.assistant_calls)} rimaste · ${Math.min(d.assistant_calls, d.assistant_limit)} usate su ${d.assistant_limit}`, `${Math.max(0, d.assistant_limit - d.assistant_calls)} left · ${Math.min(d.assistant_calls, d.assistant_limit)} used of ${d.assistant_limit}`)}{d.assistant_bonus ? t(` (di cui ${d.assistant_bonus} ricaricate)`, ` (${d.assistant_bonus} topped up)`) : ""}</dd></div>
-          </dl>
-
-          <div className="adm-actions">
-            {/* Modifica come il cliente, nel builder: per le correzioni che il cliente non riesce a fare. */}
-            <a className="btn solid small" href={`/editor/${d.id}`} target="_blank" rel="noopener"><PenLine size={15} aria-hidden="true" /> {t("Modifica nel builder", "Edit in the builder")}</a>
-            <a className="btn outline small" href={`/api/admin/invitations/${d.id}/view`} target="_blank" rel="noopener"><ExternalLink size={15} aria-hidden="true" /> {d.edit_count >= 1 ? t("Anteprima bozza", "Draft preview") : t("Anteprima", "Preview")}</a>
-            {d.edit_count >= 1 && <a className="btn outline small" href={`/${d.tier === "save_the_date" ? "s" : "i"}/${d.slug}`} target="_blank" rel="noopener"><Globe size={15} aria-hidden="true" /> {t("Pagina pubblica", "Public page")}</a>}
-            <button type="button" className="btn outline small" disabled={busy} onClick={() => setCalls(0)}>{t("Azzera richieste AI", "Reset AI requests")}</button>
-            <button type="button" className="btn outline small" disabled={busy} onClick={() => setCalls(d.assistant_limit)}>{t("Esaurisci richieste AI", "Use up AI requests")}</button>
-          </div>
-
-          <Fold className="adm-section" title={t("Cronologia delle modifiche", "Edit history")} summary={d.sessions.length ? t(`${d.sessions.length} sessioni`, `${d.sessions.length} sessions`) : "—"} mobileOpen>
-            {d.sessions.length === 0 && <p className="hint">{t("Nessuna modifica registrata (la cronologia parte dal 23 novembre 2026).", "No edits recorded (history starts on 23 November 2026).")}</p>}
-            <ol className="adm-sessions">
-              {d.sessions.map((s, i) => (
-                <li key={i}>
-                  <span className={`adm-sess-ico${s.published ? " is-pub" : ""}`} aria-hidden="true">{s.published ? <Globe size={14} /> : <PenLine size={14} />}</span>
-                  <div>
-                    <b>{fmtDate(s.start)}, {fmtTime(s.start)}{s.end !== s.start ? `–${fmtTime(s.end)}` : ""}</b>
-                    <small>
-                      {[s.saves ? t(`${s.saves} ${s.saves === 1 ? "salvataggio" : "salvataggi"}`, `${s.saves} ${s.saves === 1 ? "save" : "saves"}`) : null, s.published ? t("pubblicato", "published") : null].filter(Boolean).join(" · ")}
-                    </small>
-                    {s.sections.length > 0 && <span className="adm-sess-tags">{s.sections.map((x) => <em key={x}>{x}</em>)}</span>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </Fold>
-
-          <Fold className="adm-section" title={t("Pagamenti", "Payments")} summary={String(d.orders.length)}>
-            {d.orders.length === 0 && <p className="hint">{t("Nessun ordine collegato.", "No linked orders.")}</p>}
-            {d.orders.map((o) => (
-              <p key={o.id} className="adm-line"><span>{fmtDate(o.created_at)}</span><b>{fmtEur(o.amount_cents, o.currency)}</b><small>{o.source} · {o.status}</small></p>
-            ))}
-          </Fold>
-
-          <Fold className="adm-section" title={t("Risposte", "Replies")} summary={String(d.rsvps.length)}>
-            {d.rsvps.length === 0 && <p className="hint">{t("Nessuna risposta.", "No replies.")}</p>}
-            {d.rsvps.slice(0, 50).map((r) => (
-              <p key={r.id} className="adm-line"><span>{fmtDate(r.created_at)}</span><small>{Object.entries(r.answers).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}</small></p>
-            ))}
-          </Fold>
-
-          <Fold className="adm-section adm-danger" title={t("Elimina invito", "Delete invitation")} tone="danger">
-            <p className="hint">{t("Rimuove l'invito, le risposte e le foto che nessun altro invito usa. Gli ordini restano nel registro. Non si annulla.", "Removes the invitation, the replies and photos no other invitation uses. Orders stay in the log. This can't be undone.")}</p>
-            <label className="adm-confirm">
-              {t("Scrivi", "Type")} <code>{d.slug}</code> {t("per confermare", "to confirm")}
-              <input value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-            </label>
-            <button type="button" className="btn adm-btn-danger small" disabled={busy || confirm !== d.slug} onClick={remove}>
-              <Trash2 size={15} aria-hidden="true" /> {t("Elimina definitivamente", "Delete permanently")}
-            </button>
-          </Fold>
+    <div className="dt-page ordp">
+      {back}
+      <header className="dt-card ordp-head">
+        <div className="ordp-id">
+          <small>{isStd ? "Save the date" : t("Invito", "Invitation")} · <code>/{isStd ? "s" : "i"}/{d.slug}</code> · {t("creato il", "created")} {fmtDate(d.created_at)}</small>
+          <h2>{d.config.event?.title ? String(d.config.event.title) : d.slug}</h2>
+          <div className="ordp-tags"><span className={`dt-st is-${st[0]}`}>{st[1]}</span>{go ? <button type="button" className="dt-link" onClick={() => go("clienti", { userId: d.user_id })}>{d.name || d.email}</button> : <span>{d.name || d.email}</span>}</div>
         </div>
-      )}
-    </aside>
+        <div className="dt-acts ordp-acts">
+          <a className="dt-btn is-primary" href={`/editor/${d.id}`} target="_blank" rel="noopener"><PenLine size={14} aria-hidden="true" />{t("Modifica nel builder", "Edit in the builder")}</a>
+          <a className="dt-btn" href={`/api/admin/invitations/${d.id}/view`} target="_blank" rel="noopener"><Eye size={14} aria-hidden="true" />{live ? t("Anteprima bozza", "Draft preview") : t("Anteprima", "Preview")}</a>
+          {live && <a className="dt-btn" href={`/${isStd ? "s" : "i"}/${d.slug}`} target="_blank" rel="noopener"><Globe size={14} aria-hidden="true" />{t("Pagina pubblica", "Public page")}</a>}
+          {!isStd && <a className="dt-btn" href={`/inviti/${d.id}/risposte`} target="_blank" rel="noopener"><ListChecks size={14} aria-hidden="true" />{t("Risposte", "Replies")}</a>}
+        </div>
+      </header>
+
+      <section className="dt-card ordp-body">
+        <dl className="dt-meta">
+          <div><dt>{t("Cliente", "Customer")}</dt><dd>{d.name || "—"} · {d.email}</dd></div>
+          <div><dt>{t("Pagamento", "Payment")}</dt><dd>{d.status === "paid" ? t("Pagato", "Paid") : t("Bozza", "Draft")}</dd></div>
+          <div><dt>{t("Template", "Template")}</dt><dd>{d.theme ?? "—"}</dd></div>
+          <div><dt>{t("Modello", "Model")}</dt><dd>{d.model ?? "—"}</dd></div>
+          <div><dt>{t("Visite", "Visits")}</dt><dd>{d.views}</dd></div>
+          {!isStd && <div><dt>{t("Risposte", "Replies")}</dt><dd>{d.rsvps.length}</dd></div>}
+          <div><dt>{t("Ultima modifica", "Last edit")}</dt><dd>{ago(d.last_edit_at, en)}</dd></div>
+          <div><dt>{t("Pubblicazioni", "Publications")}</dt><dd>{live ? `${d.edit_count}${d.last_published_at ? ` · ${t("ultima", "last")} ${ago(d.last_published_at, en)}` : ""}` : t("mai", "never")}</dd></div>
+          <div><dt>{t("Wizard iniziale", "Setup wizard")}</dt><dd>{d.planner?.setupDone ? t("Completato", "Done") : t("Non completato", "Not done")}</dd></div>
+          <div><dt>BeSpoke AI</dt><dd>{t(`${Math.max(0, d.assistant_limit - d.assistant_calls)} rimaste su ${d.assistant_limit}`, `${Math.max(0, d.assistant_limit - d.assistant_calls)} left of ${d.assistant_limit}`)}</dd></div>
+          <div><dt>ID</dt><dd><code>{d.id}</code></dd></div>
+        </dl>
+        <div className="dt-acts">
+          <button type="button" className="dt-btn" disabled={busy} onClick={() => setCalls(0)}>{t("Azzera richieste AI", "Reset AI requests")}</button>
+          <button type="button" className="dt-btn" disabled={busy} onClick={() => setCalls(d.assistant_limit)}>{t("Esaurisci richieste AI", "Use up AI requests")}</button>
+        </div>
+      </section>
+
+      <div className="cu2-two">
+        <section className="dt-card">
+          <h3 className="dt-h">{t("Cronologia delle modifiche", "Edit history")} <i>{d.sessions.length}</i></h3>
+          {d.sessions.length === 0 ? <p className="dt-empty">{t("Nessuna modifica registrata.", "No edits recorded.")}</p> : (
+            <table className="dt-table dt-mini">
+              <tbody>
+                {d.sessions.map((s, i) => (
+                  <tr key={i}>
+                    <td className="c-when">{fmtDate(s.start)}, {fmtTime(s.start)}{s.end !== s.start ? `–${fmtTime(s.end)}` : ""}</td>
+                    <td className="dt-ellip"><span className="dt-muted">{s.sections.join(", ") || "—"}</span></td>
+                    <td className="c-st">{s.published ? <span className="dt-st is-yes">{t("pubblicato", "published")}</span> : <span className="dt-muted">{s.saves} {t("salv.", "saves")}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+        <div className="dt-page">
+          <section className="dt-card">
+            <h3 className="dt-h">{t("Pagamenti", "Payments")} <i>{d.orders.length}</i></h3>
+            {d.orders.length === 0 ? <p className="dt-empty">{t("Nessun ordine collegato.", "No linked orders.")}</p> : (
+              <table className="dt-table dt-mini"><tbody>
+                {d.orders.map((o) => <tr key={o.id}><td className="c-when">{fmtDate(o.created_at)}</td><td><b>{fmtEur(o.amount_cents, o.currency)}</b></td><td className="dt-muted">{o.source} · {o.status}</td></tr>)}
+              </tbody></table>
+            )}
+          </section>
+          {!isStd && (
+            <section className="dt-card">
+              <h3 className="dt-h">{t("Risposte", "Replies")} <i>{d.rsvps.length}</i></h3>
+              {d.rsvps.length === 0 ? <p className="dt-empty">{t("Nessuna risposta.", "No replies.")}</p> : (
+                <table className="dt-table dt-mini"><tbody>
+                  {d.rsvps.slice(0, 50).map((r) => <tr key={r.id}><td className="c-when">{fmtDate(r.created_at)}</td><td className="dt-ellip" title={Object.entries(r.answers).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}>{Object.entries(r.answers).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}</td></tr>)}
+                </tbody></table>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+
+      <section className="dt-card dt-danger">
+        <h3 className="dt-h">{t("Elimina", "Delete")}</h3>
+        <div className="ordp-body">
+          <p className="dt-note">{t("Rimuove l'invito, le risposte e le foto che nessun altro invito usa. Gli ordini restano nel registro. Non si annulla.", "Removes the invitation, the replies and photos no other invitation uses. Orders stay in the log. This can't be undone.")}</p>
+          <label className="dt-confirm">{t("Scrivi", "Type")} <code>{d.slug}</code> {t("per confermare", "to confirm")}<input className="dt-select" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          <button type="button" className="dt-btn is-danger" disabled={busy || confirm !== d.slug} onClick={remove}><Trash2 size={14} aria-hidden="true" />{t("Elimina definitivamente", "Delete permanently")}</button>
+        </div>
+      </section>
+    </div>
   );
 }

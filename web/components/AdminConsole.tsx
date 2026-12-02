@@ -84,6 +84,8 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
   const [clientId, setClientId] = useState<string | undefined>(undefined);
   const [invitationId, setInvitationId] = useState<string | undefined>(start.tab === "inviti" || start.tab === "savethedate" ? start.id : undefined);
   const [openUser, setOpenUser] = useState<string | undefined>(start.tab === "clienti" ? start.id : undefined);
+  const [openOrder, setOpenOrder] = useState<string | undefined>(start.tab === "ordini" ? start.id : undefined);
+  const [openPlanner, setOpenPlanner] = useState<string | undefined>(start.tab === "planner" ? start.id : undefined);
 
   // Indietro e avanti del browser: la console torna alla sezione (e alla scheda) dell'indirizzo.
   useEffect(() => {
@@ -92,6 +94,8 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
       const { tab: next, id } = parsePath(parts);
       setTab(next);
       setOpenUser(next === "clienti" ? id : undefined);
+      setOpenOrder(next === "ordini" ? id : undefined);
+      setOpenPlanner(next === "planner" ? id : undefined);
       setInvitationId(next === "inviti" || next === "savethedate" ? id : undefined);
       setClientId(undefined);
       setSearching(false);
@@ -139,8 +143,11 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
 
   const go: Go = (next, target) => {
     if (next === "clienti") setOpenUser(target?.userId);
+    if (next === "ordini") setOpenOrder(undefined);
+    if (next === "planner") setOpenPlanner(undefined);
+    if (next === "savethedate") setInvitationId(target?.invitationId);
     if (next === "inviti") { setClientId(target?.userId); setInvitationId(target?.invitationId); }
-    pushPath(next, next === "clienti" ? target?.userId : next === "inviti" ? target?.invitationId : undefined);
+    pushPath(next, next === "clienti" ? target?.userId : next === "inviti" || next === "savethedate" ? target?.invitationId : undefined);
     setTab(next);
     setSearching(false);
     setMoreOpen(false);
@@ -200,11 +207,11 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
 
         <div className="ac-body" key={tab}>
           {tab === "panoramica" && <AdminOverview go={go} />}
-          {tab === "ordini" && <AdminOrders go={go} />}
+          {tab === "ordini" && <AdminOrders go={go} openId={openOrder} onOpen={(id) => { setOpenOrder(id); pushPath("ordini", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "clienti" && <AdminUsers openId={openUser} onOpen={openCustomer} onOpenInvitations={(id) => go("inviti", { userId: id })} />}
-          {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} onOpenChange={(id) => { setInvitationId(id); pushPath("inviti", id); }} />}
-          {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" initialOpen={invitationId} onOpenChange={(id) => { setInvitationId(id); pushPath("savethedate", id); }} />}
-          {tab === "planner" && <AdminPlanners go={go} />}
+          {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("inviti", id); }} />}
+          {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("savethedate", id); }} />}
+          {tab === "planner" && <AdminPlanners go={go} openId={openPlanner} onOpen={(id) => { setOpenPlanner(id); pushPath("planner", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "pro" && <AdminPro />}
           {tab === "template" && (catalog ? <ThemesAdmin key="inv" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind !== "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
           {tab === "template-std" && (catalog ? <ThemesAdmin key="std" kind="savethedate" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind === "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}

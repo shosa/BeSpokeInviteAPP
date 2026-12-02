@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Download, Search, X } from "lucide-react";
+import { ArrowLeft, Download, Search } from "lucide-react";
 import { fmtDate, fmtShort } from "./format";
 import { useT } from "@/lib/lang";
 import { toast } from "sonner";
@@ -78,12 +78,12 @@ function statusOf(g: Group, t: (it: string, en: string) => string): { label: str
   return { label: t(`${pending} di ${g.items.length} da attivare`, `${pending} of ${g.items.length} to activate`), cls: "draft" };
 }
 
-export function AdminOrders({ go }: { go?: Go }) {
+// Elenco ordini; un clic apre la pagina dell'ordine (indirizzo /admin/ordini/<id>), come la scheda di un cliente.
+export function AdminOrders({ go, openId, onOpen }: { go?: Go; openId?: string; onOpen: (id: string | undefined) => void }) {
   const t = useT();
   const [rows, setRows] = useState<OrderDetail[] | null>(null);
   const [filter, setFilter] = useState<Filter>("tutti");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
   
   useEffect(() => {
     fetch("/api/admin/orders").then((r) => (r.ok ? r.json() : [])).then(setRows).catch(() => setRows([]));
@@ -121,17 +121,12 @@ export function AdminOrders({ go }: { go?: Go }) {
     const all = rows ?? [];
     return { attivare: all.filter(isPending).length } as Partial<Record<Filter, number>>;
   }, [rows]);
-  const current = open ? groups.find((g) => g.key === open) ?? null : null;
-
-  // Esc chiude il pannello del dettaglio.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
   if (rows === null) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
+  if (openId) {
+    // Il gruppo dell'ordine si cerca in tutti gli ordini (non solo quelli filtrati), con qualunque delle sue righe.
+    const g = groupOrders(rows).find((x) => x.items.some((o) => o.id === openId));
+    return <OrderPage g={g} onBack={() => onOpen(undefined)} go={go} t={t} />;
+  }
 
   return (
     <div className="dt-page">
@@ -172,7 +167,7 @@ export function AdminOrders({ go }: { go?: Go }) {
                 const st = statusOf(g, t);
                 const inv = g.items.find((x) => x.invitation_id);
                 return (
-                  <tr key={g.key} className={open === g.key ? "is-on" : ""} onClick={() => setOpen(open === g.key ? null : g.key)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setOpen(g.key); }}>
+                  <tr key={g.key} onClick={() => onOpen(g.first.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(g.first.id); }}>
                     <td className="c-date"><time dateTime={o.created_at}>{fmtShort(o.created_at)}</time></td>
                     <td className="c-who"><b>{o.user_name || o.email || "–"}</b>{o.user_name && o.email ? <small>{o.email}</small> : null}</td>
                     <td className="c-prod">{g.items.map((x) => <span key={x.id} className={`dt-tag is-${x.product ?? "invitation"}`}>{productOf(x, t)}</span>)}</td>
@@ -188,22 +183,29 @@ export function AdminOrders({ go }: { go?: Go }) {
         )}
       </div>
 
-      {current && (
-        <div className="dt-drawer-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
-          <aside className="dt-drawer" role="dialog" aria-modal="true" aria-label={t("Dettaglio ordine", "Order details")}>
-            <header className="dt-drawer-head">
-              <div>
-                <small>{fmtDate(current.first.created_at)}</small>
-                <b>{current.first.user_name || current.first.email || "–"}</b>
-              </div>
-              <button type="button" className="dt-x" aria-label={t("Chiudi", "Close")} onClick={() => setOpen(null)}><X size={16} aria-hidden="true" /></button>
-            </header>
-            <div className="dt-drawer-body">
-              <GroupDetail g={current} go={go} t={t} />
-            </div>
-          </aside>
+    </div>
+  );
+}
+
+// Pagina di un ordine: intestazione (cliente, data, stato, prodotti), poi i dettagli e una scheda per prodotto.
+function OrderPage({ g, onBack, go, t }: { g?: Group; onBack: () => void; go?: Go; t: (it: string, en: string) => string }) {
+  const back = <button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Tutti gli ordini", "All orders")}</button>;
+  if (!g) return <div className="dt-page">{back}<div className="dt-card"><p className="dt-empty">{t("Ordine non trovato.", "Order not found.")}</p></div></div>;
+  const o = g.first;
+  const st = statusOf(g, t);
+  return (
+    <div className="dt-page ordp">
+      {back}
+      <header className="dt-card ordp-head">
+        <div className="ordp-id">
+          <small>{t("Ordine", "Order")} <CopyId value={o.id.replace(/-.*$/, "") || o.id} keep={20} /> · {fmtDate(o.created_at)} · {isManual(o) ? t("assegnato a mano", "assigned by hand") : o.source === "shopify" ? "Shopify" : t("prova", "test")}</small>
+          <h2>{o.user_name || o.email || "–"}</h2>
+          <div className="ordp-tags">{g.items.map((x) => <span key={x.id} className={`dt-tag is-${x.product ?? "invitation"}`}>{productOf(x, t)}</span>)}<span className={`dt-st is-${st.cls}`}>{st.label}</span></div>
         </div>
-      )}
+      </header>
+      <section className="dt-card ordp-body">
+        <GroupDetail g={g} go={go} t={t} />
+      </section>
     </div>
   );
 }

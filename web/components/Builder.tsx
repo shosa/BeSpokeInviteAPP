@@ -587,7 +587,7 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
       )}
       <header className="bl-top">
         <a href="/account" className="back-link" aria-label={L.back}><ArrowLeft size={16} aria-hidden="true" /><span className="bl-back-text">{L.back}</span></a>
-        <h1 className="bl-title">{title}</h1>
+        <h1 className="bl-title">{title}{initial.adminEditing && <span className="bl-admin-tag"> [ADMIN]</span>}</h1>
         <button type="button" className="bl-burger" aria-expanded={topMenu} aria-label={lang === "en" ? (topMenu ? "Close menu" : "Open menu") : (topMenu ? "Chiudi il menu" : "Apri il menu")} onClick={() => setTopMenu((o) => !o)}>{topMenu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>
         <div className={`bl-top-tools${topMenu ? " is-menu-open" : ""}`}>
           {!locked && <>

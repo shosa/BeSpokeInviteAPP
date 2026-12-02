@@ -177,9 +177,9 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
               (SELECT count(*)::int FROM planner_tasks t WHERE t.planner_id = p.id) AS tasks,
               (SELECT count(*)::int FROM planner_tasks t WHERE t.planner_id = p.id AND t.done) AS tasks_done
        FROM planners p JOIN users u ON u.id = p.user_id LEFT JOIN invitations i ON i.id = p.invitation_id
-       ${q ? "WHERE p.title ILIKE $1 OR u.email ILIKE $1 OR u.name ILIKE $1" : ""}
+       ${q ? "WHERE p.title ILIKE $1 OR u.email ILIKE $1 OR u.name ILIKE $1 OR p.id::text = $2" : ""}
        ORDER BY p.created_at DESC LIMIT 200`,
-      q ? [`%${escapeLike(q)}%`] : [],
+      q ? [`%${escapeLike(q)}%`, q] : [],
     );
     return rows;
   });
