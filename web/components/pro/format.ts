@@ -6,6 +6,7 @@ export const EVENT_LABEL: Record<string, { it: string; en: string }> = {
   baby: { it: "Baby shower", en: "Baby shower" },
   corporate: { it: "Evento aziendale", en: "Corporate event" },
   graduation: { it: "Laurea", en: "Graduation" },
+  other: { it: "Altro", en: "Other" },
 };
 
 export function fmtDate(iso: string, en: boolean, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }): string {

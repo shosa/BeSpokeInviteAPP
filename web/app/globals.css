@@ -1813,3 +1813,8 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; max-width: 100%; }
 /* Bandierine delle lingue (SVG da shared/locales.ts). */
 .flag { display: inline-block; flex: none; width: 22px; height: 15px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12); vertical-align: middle; }
 .flag svg { display: block; width: 100%; height: 100%; }
+
+/* Anteprima dal vivo di un template Save the date nelle cornici dei caroselli e delle griglie. */
+.tlp { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; display: block; }
+.tlp iframe { position: absolute; left: 50%; top: 50%; border: 0; transform-origin: 50% 50%; pointer-events: none; background: transparent; }
+.act-grid-phone .tlp { inset: 5px; border-radius: 18px; }

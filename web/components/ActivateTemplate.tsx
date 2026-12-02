@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeLivePreview } from "./ThemeLivePreview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GalleryHorizontal, LayoutGrid, Lock, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -19,6 +20,8 @@ export function ActivateTemplate({ orderId, templates, locked = [], categories =
   const t = (it: string, en: string) => (lang === "en" ? en : it);
   const lockedSet = new Set(locked);
   // Invito di uno studio Pro: il tipo di evento del cliente è già scelto (si può cambiare).
+  // Pagina di attivazione di un Save the date: i template sono tutti Save the date.
+  const isStd = templates.length > 0 && templates.every((x) => x.kind === "savethedate");
   const [eventType, setEventType] = useState<EventType | null>((EVENT_TYPES.find((x) => x.id === initialEventType)?.id as EventType | undefined) ?? null);
   // Categoria sfogliata: «Tutti» o una categoria della console. Cambiandola, si sceglie il primo template disponibile.
   const [category, setCategory] = useState<string>("");
@@ -113,7 +116,7 @@ export function ActivateTemplate({ orderId, templates, locked = [], categories =
                     onClick={() => { if (!isLocked) setThemeId(x.id); }}
                   >
                     <span className="act-grid-phone" style={{ background: x.themeColor }}>
-                      {(x.envelope?.poster || x.kind === "savethedate") && <img src={`/api/themes/${encodeURIComponent(x.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" draggable={false} />}
+                      {x.kind === "savethedate" ? <ThemeLivePreview themeId={x.id} lang={lang === "en" ? "en" : "it"} /> : x.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(x.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" draggable={false} />}
                       {isLocked && <span className="act-grid-badge"><Lock size={13} aria-hidden="true" /> Premium</span>}
                       {on && <span className="act-grid-badge is-on"><Check size={13} aria-hidden="true" /> {t("Scelto", "Chosen")}</span>}
                     </span>
@@ -136,10 +139,10 @@ export function ActivateTemplate({ orderId, templates, locked = [], categories =
         </div>
         <div className="act-actions">
           <button type="button" className="btn outline" disabled={!selected} onClick={() => setPreviewOpen(true)}>{t("Anteprima", "Preview")}</button>
-          <button type="button" className="btn solid" disabled={busy || !themeId} onClick={create}>{busy ? t("Creo il tuo invito…", "Creating your invitation…") : t("Crea il tuo invito", "Create your invitation")}</button>
+          <button type="button" className="btn solid" disabled={busy || !themeId} onClick={create}>{isStd ? (busy ? t("Creo il tuo Save the date…", "Creating your save the date…") : t("Crea il Save the date", "Create the save the date")) : busy ? t("Creo il tuo invito…", "Creating your invitation…") : t("Crea il tuo invito", "Create your invitation")}</button>
         </div>
       </div>
-      {missingType && !eventType && <p className="act-missing" role="alert">{t("Scegli prima che evento è (in alto): matrimonio, compleanno… Poi premi di nuovo «Crea il tuo invito».", "First choose what the event is (at the top): wedding, birthday… Then press «Create your invitation» again.")}</p>}
+      {missingType && !eventType && <p className="act-missing" role="alert">{isStd ? t("Scegli prima che evento è (in alto): matrimonio, compleanno, altro… Poi premi di nuovo «Crea il Save the date».", "First choose what the event is (at the top): wedding, birthday, other… Then press «Create the save the date» again.") : t("Scegli prima che evento è (in alto): matrimonio, compleanno, altro… Poi premi di nuovo «Crea il tuo invito».", "First choose what the event is (at the top): wedding, birthday, other… Then press «Create your invitation» again.")}</p>}
       <p className="hint act-hint-foot">{t("Il template è solo il punto di partenza: testi, foto, colori e musica si cambiano nel builder.", "The template is just the starting point: texts, photos, colours and music can all be changed in the builder.")}</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       {busy && <CreatingOverlay done={done} />}

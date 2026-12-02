@@ -357,8 +357,8 @@ function BlocksTool({ ctx }: { ctx: ToolCtx }) {
 }
 
 // ───────────── Tipo di evento ─────────────
-const EVENT_ICON: Record<EventType, LucideIcon> = { wedding: Heart, birthday: Cake, baby: Baby, corporate: Briefcase, graduation: GraduationCap };
-const EVENT_EN: Record<EventType, string> = { wedding: "Wedding", birthday: "Birthday", baby: "Baby shower", corporate: "Corporate event", graduation: "Graduation" };
+const EVENT_ICON: Record<EventType, LucideIcon> = { wedding: Heart, birthday: Cake, baby: Baby, corporate: Briefcase, graduation: GraduationCap, other: Sparkles };
+const EVENT_EN: Record<EventType, string> = { wedding: "Wedding", birthday: "Birthday", baby: "Baby shower", corporate: "Corporate event", graduation: "Graduation", other: "Other" };
 function EventTool({ ctx }: { ctx: ToolCtx }) {
   const [done, setDone] = useState<number | null>(null);
   const [cur, setCur] = useState<EventType>(ctx.config.eventType);

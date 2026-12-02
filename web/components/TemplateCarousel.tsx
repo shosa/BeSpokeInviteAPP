@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeLivePreview } from "./ThemeLivePreview";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ThemeManifest } from "@inviteme/shared";
 import { themeCopy, themeDescCopy } from "@/lib/catalogCopy";
@@ -161,7 +162,8 @@ export function TemplateCarousel({ templates, selectedId, onSelect, label, lang 
             <article key={t.id} data-id={t.id} className={`tpl-card${on ? " is-on" : ""}${isLocked ? " is-locked" : ""}`} aria-roledescription="diapositiva" aria-label={`${i + 1} / ${templates.length}: ${name}`}>
               <div className="tpl-phone">
                 <div className="tpl-screen" style={{ background: t.themeColor }}>
-                  {(t.envelope?.poster || t.kind === "savethedate") && ready.has(t.id) && (
+                  {t.kind === "savethedate" && ready.has(t.id) && <ThemeLivePreview themeId={t.id} lang={lang === "en" ? "en" : "it"} />}
+                  {t.envelope?.poster && t.kind !== "savethedate" && ready.has(t.id) && (
                     <img src={`/api/themes/${encodeURIComponent(t.id)}/cover.jpg`} alt="" width={480} height={853} decoding="async" draggable={false} />
                   )}
                 </div>

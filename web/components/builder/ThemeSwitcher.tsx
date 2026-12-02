@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeLivePreview } from "@/components/ThemeLivePreview";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, Lock, Monitor, Smartphone, X } from "lucide-react";
 import { enabledThemes, withTheme, type Catalog, type InviteConfig, type ThemeManifest } from "@inviteme/shared";
@@ -124,7 +125,7 @@ export function ThemeSwitcher({ invitationId, config, catalog, locked, lang, onC
                     onClick={() => setPicked(m)}
                   >
                     <span className="tsw-thumb" style={{ background: m.themeColor }}>
-                      {(m.envelope?.poster || m.kind === "savethedate") && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" />}
+                      {m.kind === "savethedate" ? <ThemeLivePreview themeId={m.id} lang={lang === "en" ? "en" : "it"} /> : m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" />}
                       {current && <span className="tsw-badge"><Check size={13} aria-hidden="true" /> {t("Attuale", "Current")}</span>}
                       {isLocked && <span className="tsw-badge is-lock"><Lock size={13} aria-hidden="true" /> Premium</span>}
                     </span>

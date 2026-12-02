@@ -7,7 +7,8 @@ import type { ThemeManifest } from "./engine/manifest";
 
 export type { AddonKey } from "./addons";
 export type ModelId = string;
-export type EventType = "wedding" | "birthday" | "baby" | "corporate" | "graduation";
+// other: qualunque altro evento (anniversario, battesimo, festa…): nessuna scelta obbligata.
+export type EventType = "wedding" | "birthday" | "baby" | "corporate" | "graduation" | "other";
 
 export type ModelDef = {
   id: ModelId;
@@ -75,6 +76,7 @@ export const EVENT_TYPES: { id: EventType; label: string; labelEn: string; sampl
   { id: "baby", label: "Baby shower", labelEn: "Baby shower", sampleTitle: "Aspettiamo Bea" },
   { id: "corporate", label: "Evento aziendale", labelEn: "Corporate event", sampleTitle: "Cena di Gala 2027" },
   { id: "graduation", label: "Laurea", labelEn: "Graduation", sampleTitle: "Laurea di Giulia" },
+  { id: "other", label: "Altro", labelEn: "Other", sampleTitle: "La nostra festa" },
 ];
 
 // Frasi che cambiano con il tipo di evento (planner, creazione): «Impostazioni del matrimonio», «della laurea»…
@@ -101,6 +103,10 @@ const EVENT_PHRASES: Record<EventType, { it: EventPhrases; en: EventPhrases }> =
   graduation: {
     it: { of: "della laurea", your: "La festa di laurea", names: "Nome o titolo della festa", namesHint: "Laurea di Giulia", after: "Congratulazioni!" },
     en: { of: "graduation", your: "The graduation party", names: "Name or party title", namesHint: "Giulia's graduation", after: "Congratulations!" },
+  },
+  other: {
+    it: { of: "dell'evento", your: "Il vostro evento", names: "Nome o titolo dell'evento", namesHint: "La nostra festa", after: "Che festa!" },
+    en: { of: "event", your: "Your event", names: "Event name or title", namesHint: "Our celebration", after: "What a party!" },
   },
 };
 export function eventPhrases(type: string | undefined, lang: "it" | "en"): EventPhrases {
