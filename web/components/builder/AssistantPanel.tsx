@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { ArrowRight, Command, RefreshCw, Sparkles, Wand2 } from "lucide-react";
 import { AssistantWizard, type Answers } from "./AssistantWizard";
-import { COMMANDS, CommandWidget, matchCommands, type CommandId } from "./AssistantTools";
+import { CommandWidget, commandsFor, matchCommands, type CommandId } from "./AssistantTools";
 import { PlaceSearch } from "./PlaceSearch";
 import type { Action, Catalog, InviteConfig } from "@inviteme/shared";
 
@@ -87,7 +87,10 @@ export function AssistantPanel({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteIdx, setPaletteIdx] = useState(0);
   const slash = draft.startsWith("/");
-  const paletteItems = useMemo(() => matchCommands(slash ? draft.slice(1) : "", lang), [draft, slash, lang]);
+  // Save the date: comandi e suggerimenti solo per quello che c'è (niente RSVP, dress code, struttura…).
+  const isStd = config.blocks.some((b) => b.type === "savethedate");
+  const commands = useMemo(() => commandsFor(config), [config]);
+  const paletteItems = useMemo(() => matchCommands(slash ? draft.slice(1) : "", lang, commands), [draft, slash, lang, commands]);
   const showPalette = (paletteOpen || slash) && !readOnly && !out;
   const logEnd = useRef<HTMLDivElement>(null);
   // Scende all'ultimo messaggio solo quando la conversazione c'è: all'apertura il pannello resta in cima (titolo, richieste, comandi).
@@ -115,7 +118,7 @@ export function AssistantPanel({
 
   // Un comando apre il suo controllo visivo nella conversazione.
   function runCommand(id: CommandId) {
-    const c = COMMANDS.find((x) => x.id === id)!;
+    const c = commands.find((x) => x.id === id)!;
     setDraft("");
     setPaletteOpen(false);
     setPaletteIdx(0);
@@ -205,7 +208,7 @@ export function AssistantPanel({
 
       {lines.length === 0 && !readOnly && !wizardOpen && (
         <div className="as-start">
-          {!wizardUsed && (
+          {!wizardUsed && !isStd && (
           <button type="button" className="as-cta" onClick={startWizard}>
             <span className="as-cta-ico">
               <Wand2 size={22} aria-hidden="true" />
@@ -219,7 +222,7 @@ export function AssistantPanel({
           )}
           <p className="as-ideas-title">{it ? "Comandi rapidi · si applicano subito" : "Quick commands · applied instantly"}</p>
           <div className="as-cmds" aria-label={it ? "Comandi" : "Commands"}>
-            {COMMANDS.map((c, n) => {
+            {commands.map((c, n) => {
               const Icon = c.icon;
               return (
                 <button key={c.id} type="button" className={`as-cmd${c.ai ? " is-ai" : ""}`} style={{ ["--n" as string]: n }} onClick={() => runCommand(c.id)}>
@@ -248,9 +251,13 @@ export function AssistantPanel({
             ? it
               ? "L'invito è confermato: l'assistente risponde, ma non modifica più nulla."
               : "The invitation is confirmed: the assistant answers but no longer changes anything."
-            : it
-              ? "Scrivi cosa vuoi cambiare, con parole tue: «sposta il countdown sopra il programma», «metti il dress code salvia e borgogna»."
-              : "Write what you want to change, in your own words: “move the countdown above the program”, “set the dress code to sage and burgundy”."}
+            : isStd
+              ? it
+                ? "Scrivi cosa vuoi cambiare, con parole tue: «scrivi una frase più romantica», «metti come sfondo una foto del lago», «nascondi il conto alla rovescia»."
+                : "Write what you want to change, in your own words: “write a more romantic phrase”, “use a lake photo as the background”, “hide the countdown”."
+              : it
+                ? "Scrivi cosa vuoi cambiare, con parole tue: «sposta il countdown sopra il programma», «metti il dress code salvia e borgogna»."
+                : "Write what you want to change, in your own words: “move the countdown above the program”, “set the dress code to sage and burgundy”."}
         </p>
       )}
 

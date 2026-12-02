@@ -8,6 +8,7 @@ import { Fold } from "./admin/Fold";
 import { Switch } from "./ui/Switch";
 import { useLang } from "@/lib/lang";
 import { themeCopy } from "@/lib/catalogCopy";
+import { ThemeLivePreview } from "./ThemeLivePreview";
 
 // Template: cartelle in themes/<id>/. Qui si attivano o disattivano, si caricano da ZIP e si eliminano.
 // Ogni template è mostrato come nel carosello del cliente: la busta chiusa (immagine statica) dentro un telefono.
@@ -155,12 +156,13 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
             <article key={m.id} className={`tpl-admin-card${th.enabled ? "" : " is-off"}`}>
               <div className="tpl-phone">
                 <div className="tpl-screen" style={{ background: m.themeColor }}>
-                  {m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" width={480} height={853} loading="lazy" decoding="async" draggable={false} />}
+                  {/* Save the date: niente busta, si vede la pagina vera dal vivo (anche se il template è disattivato). */}
+                  {m.kind === "savethedate" ? <ThemeLivePreview themeId={m.id} lang={lang === "en" ? "en" : "it"} /> : m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" width={480} height={853} loading="lazy" decoding="async" draggable={false} />}
                 </div>
               </div>
               <h3>{themeCopy(m, lang)}</h3>
               <small className="hint">{lang === "en" ? m.name : m.nameEn} · {(() => { const n = usage[m.id] ?? 0; return n === 0 ? t("mai scelto", "never chosen") : t(`${n} ${n === 1 ? "invito" : "inviti"}`, `${n} ${n === 1 ? "invitation" : "invitations"}`); })()}</small>
-              <div className="tpl-tags"><span>IT · EN</span>{m.envelope && <span>{t("Busta-video", "Video envelope")}</span>}{m.backgroundVideo && <span>{t("Video di sfondo", "Background video")}</span>}{!th.enabled && <span className="is-off">{t("Disattivato", "Disabled")}</span>}</div>
+              <div className="tpl-tags"><span>IT · EN</span>{m.kind === "savethedate" && <span>Save the date</span>}{m.envelope && <span>{t("Busta-video", "Video envelope")}</span>}{m.backgroundVideo && <span>{t("Video di sfondo", "Background video")}</span>}{!th.enabled && <span className="is-off">{t("Disattivato", "Disabled")}</span>}</div>
               {/* Categorie del template: un tocco aggiunge o toglie. */}
               <details className="tpl-cats-wrap">
               <summary>{t("Categorie", "Categories")}: {th.categories.length ? catalog.categories.filter((c) => th.categories.includes(c.id)).map((c) => (lang === "en" ? c.nameEn : c.name)).join(", ") : t("nessuna", "none")}</summary>

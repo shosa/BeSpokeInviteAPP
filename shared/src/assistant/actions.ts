@@ -1,5 +1,5 @@
 import { activeFeatures, getTheme, type Catalog } from "../catalog";
-import { BLOCK_TYPES, EVENT_FIELDS, blockDef, isFixedPosition, makeBlock, type BlockType } from "../blocks";
+import { BLOCK_TYPES, EVENT_FIELDS, blockAllowed, blockDef, blockFields, isFixedPosition, makeBlock, type BlockType } from "../blocks";
 import type { AddonKey } from "../addons";
 import { MAX_BLOCKS, withTheme, type InviteConfig } from "../invitation";
 import { emptyValue, sanitizeValues } from "../engine/values";
@@ -30,6 +30,12 @@ export type Action =
   | { tool: "setBlockHidden"; blockId: string; hidden: boolean }
   | { tool: "setBlockLook"; blockId: string; lookBg: string; lookInk: string; lookCover: string }
   | { tool: "setBlockMedia"; blockId: string; key: string; url: string };
+
+// Tipo di prodotto e campi di un blocco con quelli dichiarati dal template (Save the date).
+const kindOf = (config: InviteConfig): "invitation" | "savethedate" => (config.blocks.some((b) => b.type === "savethedate") ? "savethedate" : "invitation");
+function fieldsOfBlock(type: string, config: InviteConfig, catalog: Catalog): FieldDef[] {
+  return blockFields(type, catalog.themes.find((t) => t.manifest.id === config.themeId)?.manifest);
+}
 
 export type ActionContext = {
   catalog: Catalog;
@@ -158,7 +164,8 @@ function applyAction(config: InviteConfig, action: Action, ctx: ActionContext): 
     case "setBlockProp": {
       const block = config.blocks.find((b) => b.id === action.blockId);
       if (!block) return { error: "blocco inesistente" };
-      const field = blockDef(block.type)?.fields.find((f) => f.key === action.key);
+      // Save the date: anche i campi propri del template (cornice, decorazioni…).
+      const field = fieldsOfBlock(block.type, config, ctx.catalog).find((f) => f.key === action.key);
       if (!field) return { error: `campo sconosciuto per il blocco: ${action.key}` };
       if (NOT_SETTABLE.has(field.type)) return { error: `${field.label}: file ed elenchi si modificano a mano` };
       if (field.feature && !features.has(field.feature)) return { error: `${field.label}: funzione non attiva nell'invito` };
@@ -173,6 +180,7 @@ function applyAction(config: InviteConfig, action: Action, ctx: ActionContext): 
     case "addBlock": {
       const def = blockDef(action.type);
       if (!def) return { error: "tipo di blocco sconosciuto" };
+      if (!blockAllowed(action.type, kindOf(config))) return { error: kindOf(config) === "savethedate" ? `${def.label}: il Save the date ha solo la pagina principale e la musica` : `${def.label}: blocco non disponibile negli inviti` };
       if (def.unique && config.blocks.some((b) => b.type === action.type)) return { error: `${def.label}: ce n'è già uno` };
       if (def.feature && !features.has(def.feature)) return { error: `${def.label}: funzione non attiva nell'invito` };
       if (config.blocks.length >= MAX_BLOCKS) return { error: `troppi blocchi (massimo ${MAX_BLOCKS})` };
@@ -253,7 +261,7 @@ function applyAction(config: InviteConfig, action: Action, ctx: ActionContext): 
     case "setBlockMedia": {
       const block = config.blocks.find((b) => b.id === action.blockId);
       if (!block) return { error: "blocco inesistente" };
-      const field = blockDef(block.type)?.fields.find((f) => f.key === action.key);
+      const field = fieldsOfBlock(block.type, config, ctx.catalog).find((f) => f.key === action.key);
       if (!field || !["photo", "photos", "video", "audio"].includes(field.type)) return { error: `campo file sconosciuto: ${action.key}` };
       if (field.feature && !features.has(field.feature)) return { error: `${field.label}: funzione non attiva nell'invito` };
       if (action.url !== "" && ctx.mediaAllowed && !ctx.mediaAllowed.has(action.url)) return { error: `${field.label}: file non disponibile, cercane un'altra` };

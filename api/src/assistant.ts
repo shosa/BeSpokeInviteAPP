@@ -4,6 +4,7 @@ import {
   BLOCKS,
   BLOCK_TYPES,
   EVENT_FIELDS,
+  blockFields,
   EVENT_TYPES,
   editRules,
   enabledThemes,
@@ -223,9 +224,14 @@ const MAX_PLACE_HITS = 5;
 
 // Lo stato dell'invito che va al modello: solo testi e impostazioni dell'invito, mai ospiti, risposte, email o ordini.
 function describeInvitation(config: InviteConfig, catalog: Catalog, readOnly: boolean, photos: { id: number; label: string }[]) {
-  const fieldsOf = (type: string) => BLOCKS.find((b) => b.type === type)?.fields ?? [];
+  const theme = catalog.themes.find((t) => t.manifest.id === config.themeId)?.manifest;
+  // Save the date: campi del blocco più quelli dichiarati dal template.
+  const fieldsOf = (type: string) => (BLOCKS.some((b) => b.type === type) ? blockFields(type, theme) : []);
+  const std = config.blocks.some((b) => b.type === "savethedate");
   return {
     modalitaSolaLettura: readOnly,
+    tipoProdotto: std ? "save the date" : "invito",
+    ...(std ? { notaSaveTheDate: "Questo è un SAVE THE DATE, non un invito: una sola pagina animata, senza busta, con il blocco «savethedate» (riga sopra i nomi, nomi, data, luogo, frase, foto centrale, foto o video di sfondo, conto alla rovescia, pulsante «Aggiungi al calendario» e i campi propri del template) e il blocco «music». Non esistono altri blocchi: niente conferma di presenza (RSVP) né domande, programma, dress code, mappa, come arrivare, galleria, regali, firma. Non proporli e non aggiungerli. Puoi: cambiare nomi, data, ora e luogo dell'evento; testi del blocco (kicker, phrase, place, calendarLabel); foto centrale (photo) e di sfondo (bgPhoto, bgVideo); mostrare o nascondere conto alla rovescia (showCountdown) e calendario (showCalendar); colori (lookBg, lookInk); i campi del template; la musica; il tipo di evento; il template, solo tra i Save the date. Parla di «Save the date», non di «invito»." } : {}),
     prodotto: {
       modelli: catalog.models
         .filter((m) => m.enabled)
@@ -243,12 +249,12 @@ function describeInvitation(config: InviteConfig, catalog: Catalog, readOnly: bo
         })),
       modelloScelto: config.model,
     },
-    stile: { id: config.themeId, disponibili: enabledThemes(catalog, config.model).map((t) => ({ id: t.id, nome: t.name })) },
+    stile: { id: config.themeId, disponibili: enabledThemes(catalog, config.model, std ? "savethedate" : "invitation").map((t) => ({ id: t.id, nome: t.name })) },
     lingua: config.locale,
     tipoEvento: config.eventType,
     fotoProposte: photos.map((x) => ({ id: x.id, descrizione: x.label })),
     evento: Object.fromEntries(EVENT_FIELDS.map((f) => [f.key, config.event[f.key] ?? ""])),
-    domandeModulo: config.rsvpQuestions.map((q) => ({ domanda: q.label, tipo: q.type, obbligatoria: !!q.required, opzioni: q.options ?? null })),
+    domandeModulo: std ? [] : config.rsvpQuestions.map((q) => ({ domanda: q.label, tipo: q.type, obbligatoria: !!q.required, opzioni: q.options ?? null })),
     libreriaMusica: catalog.music
       .filter((t) => t.enabled)
       .slice(0, 30)

@@ -19,7 +19,7 @@ type Lang = "it" | "en";
 export type ApplyFn = (actions: Action[], allowed?: { mediaAllowed?: string[]; placesAllowed?: string[] }) => number;
 export type ToolCtx = { lang: Lang; config: InviteConfig; catalog: Catalog; invitationId: string; apply: ApplyFn; ask: (prompt: string) => void; disabled: boolean; close?: () => void };
 
-export type CommandId = "date" | "place" | "dress" | "questions" | "music" | "photo" | "blocks" | "event" | "write";
+export type CommandId = "date" | "place" | "dress" | "questions" | "music" | "photo" | "blocks" | "event" | "write" | "show";
 export const COMMANDS: { id: CommandId; icon: LucideIcon; it: string; en: string; itHint: string; enHint: string; keys: string; ai?: boolean }[] = [
   { id: "date", icon: CalendarDays, it: "Data e ora", en: "Date & time", itHint: "Calendario e orario", enHint: "Calendar and time", keys: "data ora giorno date time" },
   { id: "place", icon: MapPin, it: "Luogo", en: "Venue", itHint: "Nome e indirizzo reale", enHint: "Name and real address", keys: "luogo indirizzo mappa venue address map" },
@@ -31,6 +31,19 @@ export const COMMANDS: { id: CommandId; icon: LucideIcon; it: string; en: string
   { id: "event", icon: Wand2, it: "Tipo di evento", en: "Event type", itHint: "Matrimonio, compleanno…", enHint: "Wedding, birthday…", keys: "tipo evento matrimonio compleanno event" },
   { id: "write", icon: PenLine, it: "Scrivi i testi", en: "Write the texts", itHint: "L'AI scrive per te", enHint: "AI writes for you", keys: "scrivi testo messaggio firma write text", ai: true },
 ];
+
+// Save the date: una pagina sola con il suo blocco e la musica. Solo i comandi che hanno senso lì, con testi adatti.
+const isStdConfig = (c: InviteConfig) => c.blocks.some((b) => b.type === "savethedate");
+const STD_COMMANDS: typeof COMMANDS = [
+  { id: "date", icon: CalendarDays, it: "Data e ora", en: "Date & time", itHint: "Il giorno da segnare", enHint: "The day to save", keys: "data ora giorno date time" },
+  { id: "place", icon: MapPin, it: "Luogo", en: "Place", itHint: "Città o location", enHint: "City or venue", keys: "luogo città location place venue" },
+  { id: "photo", icon: ImagePlus, it: "Foto", en: "Photo", itHint: "Foto centrale o sfondo", enHint: "Main photo or background", keys: "foto immagine sfondo photo background" },
+  { id: "show", icon: Eye, it: "Conto alla rovescia e calendario", en: "Countdown & calendar", itHint: "Mostra o nascondi", enHint: "Show or hide", keys: "countdown conto rovescia calendario calendar" },
+  { id: "music", icon: Music, it: "Musica", en: "Music", itHint: "Ascolta e scegli", enHint: "Listen and pick", keys: "musica brano canzone music song" },
+  { id: "event", icon: Wand2, it: "Tipo di evento", en: "Event type", itHint: "Matrimonio, compleanno…", enHint: "Wedding, birthday…", keys: "tipo evento matrimonio compleanno event" },
+  { id: "write", icon: PenLine, it: "Scrivi i testi", en: "Write the texts", itHint: "Frase e riga sopra i nomi", enHint: "Phrase and line above the names", keys: "scrivi testo frase write text phrase", ai: true },
+];
+export const commandsFor = (c: InviteConfig) => (isStdConfig(c) ? STD_COMMANDS : COMMANDS);
 
 const T = (lang: Lang, it: string, en: string) => (lang === "en" ? en : it);
 const findBlock = (c: InviteConfig, type: BlockType) => c.blocks.find((b) => b.type === type);
@@ -106,12 +119,20 @@ function DateTool({ ctx }: { ctx: ToolCtx }) {
 // ───────────── Luogo ─────────────
 function PlaceTool({ ctx }: { ctx: ToolCtx }) {
   const venueBlock = findBlock(ctx.config, "venue");
-  const [name, setName] = useState(str(venueBlock?.props.venue) || str((ctx.config.event as Record<string, unknown>).venue));
+  const stdBlock = findBlock(ctx.config, "savethedate");
+  const [name, setName] = useState(str(stdBlock?.props.place) || str(venueBlock?.props.venue) || str((ctx.config.event as Record<string, unknown>).venue));
   const [address, setAddress] = useState(str((ctx.config.event as Record<string, unknown>).address));
   const [picked, setPicked] = useState(Boolean(address));
   const [done, setDone] = useState<number | null>(null);
+  const std = findBlock(ctx.config, "savethedate");
   function go() {
     const actions: Action[] = [];
+    if (std) {
+      // Save the date: il luogo è un testo del blocco; l'indirizzo vero va nel calendario.
+      if (name.trim()) actions.push({ tool: "setBlockProp", blockId: std.id, key: "place", value: name.trim() });
+      if (address && picked) actions.push({ tool: "setEvent", key: "address", value: address });
+      return setDone(ctx.apply(actions, { placesAllowed: picked && address ? [address] : [] }));
+    }
     if (name.trim()) {
       const v = ensureBlock(ctx.config, "venue");
       actions.push(...v.actions, { tool: "setBlockProp", blockId: v.id, key: "venue", value: name.trim() });
@@ -123,8 +144,8 @@ function PlaceTool({ ctx }: { ctx: ToolCtx }) {
     setDone(ctx.apply(actions, { placesAllowed: picked && address ? [address] : [] }));
   }
   return (
-    <Shell onClose={ctx.close} lang={ctx.lang} icon={MapPin} title={T(ctx.lang, "Luogo", "Venue")} sub={T(ctx.lang, "Il nome per la Location, l'indirizzo per la mappa", "Name for the Location, address for the map")}>
-      <label className="ax-field"><span>{T(ctx.lang, "Nome del luogo", "Venue name")}</span><input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Villa Aurelia" /></label>
+    <Shell onClose={ctx.close} lang={ctx.lang} icon={MapPin} title={T(ctx.lang, "Luogo", "Venue")} sub={std ? T(ctx.lang, "Il luogo scritto sulla pagina, l'indirizzo per il calendario", "The place shown on the page, the address for the calendar") : T(ctx.lang, "Il nome per la Location, l'indirizzo per la mappa", "Name for the Location, address for the map")}>
+      <label className="ax-field"><span>{std ? T(ctx.lang, "Luogo (città o location)", "Place (city or venue)") : T(ctx.lang, "Nome del luogo", "Venue name")}</span><input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Villa Aurelia" /></label>
       <div className="ax-label">{T(ctx.lang, "Indirizzo reale", "Real address")}{picked && address ? <b className="ax-ok"><Check size={13} aria-hidden="true" />{T(ctx.lang, "agganciato", "linked")}</b> : null}</div>
       <PlaceSearch lang={ctx.lang} initial={address} onType={(t) => { setAddress(t); setPicked(false); }} onPick={(a) => { setAddress(a); setPicked(true); }} />
       <button type="button" className="ax-go" disabled={ctx.disabled || (!name.trim() && !picked)} onClick={go}><Sparkles size={16} aria-hidden="true" />{T(ctx.lang, "Applica", "Apply")}</button>
@@ -275,6 +296,8 @@ function MusicTool({ ctx }: { ctx: ToolCtx }) {
 // ───────────── Foto di copertina ─────────────
 const PHOTO_IDEAS = [["fiori bianchi", "white flowers"], ["villa toscana", "tuscan villa"], ["mare al tramonto", "sea at sunset"], ["anelli", "rings"], ["giardino", "garden"], ["candele", "candles"]];
 function PhotoTool({ ctx }: { ctx: ToolCtx }) {
+  const isStd = isStdConfig(ctx.config);
+  const [slot, setSlot] = useState<"photo" | "bgPhoto">("photo");
   const [q, setQ] = useState("");
   const [photos, setPhotos] = useState<StockPhoto[]>([]);
   const [busy, setBusy] = useState<"search" | number | null>(null);
@@ -291,6 +314,11 @@ function PhotoTool({ ctx }: { ctx: ToolCtx }) {
     setBusy(p.id); setErr(null);
     try {
       const url = await importStock(ctx.invitationId, p.id);
+      const std = findBlock(ctx.config, "savethedate");
+      if (std) {
+        setDone(ctx.apply([{ tool: "setBlockMedia", blockId: std.id, key: slot, url }], { mediaAllowed: [url] }));
+        return;
+      }
       const hero = findBlock(ctx.config, "hero");
       if (!hero) throw new Error(T(ctx.lang, "Manca l'intestazione", "Header missing"));
       setDone(ctx.apply([{ tool: "setBlockMedia", blockId: hero.id, key: "couplePhoto", url }], { mediaAllowed: [url] }));
@@ -298,7 +326,8 @@ function PhotoTool({ ctx }: { ctx: ToolCtx }) {
     finally { setBusy(null); }
   }
   return (
-    <Shell onClose={ctx.close} lang={ctx.lang} icon={ImagePlus} title={T(ctx.lang, "Foto di copertina", "Cover photo")} sub={T(ctx.lang, "Cerca e tocca una foto: va nell'intestazione", "Search and tap a photo: it goes in the header")}>
+    <Shell onClose={ctx.close} lang={ctx.lang} icon={ImagePlus} title={isStd ? T(ctx.lang, "Foto", "Photo") : T(ctx.lang, "Foto di copertina", "Cover photo")} sub={isStd ? T(ctx.lang, "Scegli dove va, poi cerca e tocca una foto", "Choose where it goes, then search and tap a photo") : T(ctx.lang, "Cerca e tocca una foto: va nell'intestazione", "Search and tap a photo: it goes in the header")}>
+      {isStd && <div className="ax-seg">{([["photo", "Foto centrale", "Main photo"], ["bgPhoto", "Sfondo", "Background"]] as const).map(([v, itL, enL]) => <button key={v} type="button" className={slot === v ? "is-on" : ""} onClick={() => setSlot(v)}>{T(ctx.lang, itL, enL)}</button>)}</div>}
       <form className="ax-search" onSubmit={(e) => { e.preventDefault(); void search(q); }}>
         <Search size={16} aria-hidden="true" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={T(ctx.lang, "Cosa cerchi?", "What are you looking for?")} aria-label={T(ctx.lang, "Cerca foto", "Search photos")} />
@@ -385,16 +414,28 @@ const TARGETS: { id: string; it: string; en: string; type: BlockType }[] = [
 ];
 const TONES = [["Romantico", "Romantic"], ["Elegante", "Elegant"], ["Divertente", "Playful"], ["Poetico", "Poetic"], ["Essenziale", "Minimal"], ["Caloroso", "Warm"]];
 const LENGTHS = [["Breve", "Short"], ["Medio", "Medium"], ["Ricco", "Rich"]];
+const STD_TARGETS: { id: string; it: string; en: string; type: BlockType; key?: string }[] = [
+  { id: "phrase", it: "Frase", en: "Phrase", type: "savethedate", key: "phrase" },
+  { id: "kicker", it: "Riga sopra i nomi", en: "Line above the names", type: "savethedate", key: "kicker" },
+];
 function WriteTool({ ctx }: { ctx: ToolCtx }) {
-  const [target, setTarget] = useState(TARGETS[0].id);
+  const isStd = isStdConfig(ctx.config);
+  const targets: { id: string; it: string; en: string; type: BlockType; key?: string }[] = isStd ? STD_TARGETS : TARGETS;
+  const [target, setTarget] = useState(targets[0].id);
   const [tone, setTone] = useState(TONES[0][0]);
   const [len, setLen] = useState(LENGTHS[0][0]);
   const [sent, setSent] = useState(false);
-  const t = TARGETS.find((x) => x.id === target)!;
+  const t = targets.find((x) => x.id === target)!;
   function go() {
     const toneL = TONES.find((x) => x[0] === tone)!;
     const lenL = LENGTHS.find((x) => x[0] === len)!;
     setSent(true);
+    if (isStd) {
+      ctx.ask(ctx.lang === "en"
+        ? `Write the "${t.en}" of the save the date (field ${t.key} of the savethedate block) in a ${toneL[1].toLowerCase()} tone, ${lenL[1].toLowerCase()} length (it's a single page: keep it short). Use the names, date and place, don't invent facts. Apply it directly.`
+        : `Scrivi la «${t.it}» del Save the date (campo ${t.key} del blocco savethedate) con tono ${toneL[0].toLowerCase()}, lunghezza ${lenL[0].toLowerCase()} (è una pagina sola: resta breve). Usa nomi, data e luogo, non inventare fatti. Applicalo direttamente.`);
+      return;
+    }
     ctx.ask(ctx.lang === "en"
       ? `Write the text of the "${t.en}" section (${t.type} block) in a ${toneL[1].toLowerCase()} tone, ${lenL[1].toLowerCase()} length. Use the names, date and venue of the invitation, don't invent facts. If the block is missing, add it. Apply it directly.`
       : `Scrivi il testo della sezione «${t.it}» (blocco ${t.type}) con tono ${toneL[0].toLowerCase()}, lunghezza ${lenL[0].toLowerCase()}. Usa nomi, data e luogo dell'invito, non inventare fatti. Se il blocco manca, aggiungilo. Applicalo direttamente.`);
@@ -402,12 +443,35 @@ function WriteTool({ ctx }: { ctx: ToolCtx }) {
   return (
     <Shell onClose={ctx.close} lang={ctx.lang} icon={PenLine} title={T(ctx.lang, "Scrivi i testi", "Write the texts")} sub={T(ctx.lang, "Scegli e l'AI scrive per te · usa 1 richiesta", "Pick and the AI writes for you · uses 1 request")}>
       <div className="ax-label">{T(ctx.lang, "Cosa", "What")}</div>
-      <div className="ax-chips">{TARGETS.map((x) => <button key={x.id} type="button" className={`ax-chip${target === x.id ? " is-on" : ""}`} onClick={() => setTarget(x.id)}>{T(ctx.lang, x.it, x.en)}</button>)}</div>
+      <div className="ax-chips">{targets.map((x) => <button key={x.id} type="button" className={`ax-chip${target === x.id ? " is-on" : ""}`} onClick={() => setTarget(x.id)}>{T(ctx.lang, x.it, x.en)}</button>)}</div>
       <div className="ax-label">{T(ctx.lang, "Tono", "Tone")}</div>
       <div className="ax-chips">{TONES.map(([itL, enL]) => <button key={itL} type="button" className={`ax-chip${tone === itL ? " is-on" : ""}`} onClick={() => setTone(itL)}>{T(ctx.lang, itL, enL)}</button>)}</div>
       <div className="ax-label">{T(ctx.lang, "Lunghezza", "Length")}</div>
       <div className="ax-seg">{LENGTHS.map(([itL, enL]) => <button key={itL} type="button" className={len === itL ? "is-on" : ""} onClick={() => setLen(itL)}>{T(ctx.lang, itL, enL)}</button>)}</div>
       <button type="button" className="ax-go is-ai" disabled={ctx.disabled || sent} onClick={go}><Wand2 size={16} aria-hidden="true" />{sent ? T(ctx.lang, "Richiesta inviata", "Request sent") : T(ctx.lang, "Scrivi con BeSpoke AI", "Write with BeSpoke AI")}</button>
+    </Shell>
+  );
+}
+
+// ───────────── Save the date: conto alla rovescia e calendario ─────────────
+function ShowTool({ ctx }: { ctx: ToolCtx }) {
+  const std = findBlock(ctx.config, "savethedate");
+  const [cd, setCd] = useState(std?.props.showCountdown !== false);
+  const [cal, setCal] = useState(std?.props.showCalendar !== false);
+  const [done, setDone] = useState<number | null>(null);
+  if (!std) return null;
+  const go = () => setDone(ctx.apply([
+    { tool: "setBlockProp", blockId: std.id, key: "showCountdown", value: String(cd) },
+    { tool: "setBlockProp", blockId: std.id, key: "showCalendar", value: String(cal) },
+  ]));
+  return (
+    <Shell onClose={ctx.close} lang={ctx.lang} icon={Eye} title={T(ctx.lang, "Conto alla rovescia e calendario", "Countdown & calendar")} sub={T(ctx.lang, "Cosa mostrare sotto la data", "What to show under the date")}>
+      <div className="ax-chips">
+        <button type="button" className={`ax-chip${cd ? " is-on" : ""}`} aria-pressed={cd} onClick={() => setCd(!cd)}>{cd ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}{T(ctx.lang, "Conto alla rovescia", "Countdown")}</button>
+        <button type="button" className={`ax-chip${cal ? " is-on" : ""}`} aria-pressed={cal} onClick={() => setCal(!cal)}>{cal ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}{T(ctx.lang, "Aggiungi al calendario", "Add to calendar")}</button>
+      </div>
+      <button type="button" className="ax-go" disabled={ctx.disabled} onClick={go}><Sparkles size={16} aria-hidden="true" />{T(ctx.lang, "Applica", "Apply")}</button>
+      {done !== null && <Done lang={ctx.lang} n={done} />}
     </Shell>
   );
 }
@@ -423,12 +487,13 @@ export function CommandWidget({ id, ctx }: { id: CommandId; ctx: ToolCtx }) {
     case "blocks": return <BlocksTool ctx={ctx} />;
     case "event": return <EventTool ctx={ctx} />;
     case "write": return <WriteTool ctx={ctx} />;
+    case "show": return <ShowTool ctx={ctx} />;
   }
 }
 
 // Ricerca dei comandi per la palette «/»: nome, descrizione e parole chiave.
-export function matchCommands(q: string, lang: Lang) {
+export function matchCommands(q: string, lang: Lang, list: typeof COMMANDS = COMMANDS) {
   const s = q.trim().toLowerCase();
-  if (!s) return COMMANDS;
-  return COMMANDS.filter((c) => `${T(lang, c.it, c.en)} ${T(lang, c.itHint, c.enHint)} ${c.keys}`.toLowerCase().includes(s));
+  if (!s) return list;
+  return list.filter((c) => `${T(lang, c.it, c.en)} ${T(lang, c.itHint, c.enHint)} ${c.keys}`.toLowerCase().includes(s));
 }
