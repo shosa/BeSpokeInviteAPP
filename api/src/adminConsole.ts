@@ -16,7 +16,7 @@ type Deps = { requireAdmin: Guard; enabledThemeIds: () => Promise<{ id: string; 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 // Un acquisto è «da attivare» finché non ha né invito né planner.
-const PENDING = "o.source = 'shopify' AND o.status = 'paid' AND o.invitation_id IS NULL AND o.planner_id IS NULL";
+const PENDING = "o.source = 'shopify' AND o.status = 'paid' AND o.invitation_id IS NULL AND o.planner_id IS NULL AND o.album_id IS NULL";
 const GRANT_REASONS = ["omaggio", "sostituzione", "prova", "fuori-shopify"] as const;
 
 export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
@@ -81,7 +81,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     const id = req.params.id;
     const { rows: users } = await pool.query("SELECT id, email, name, role, created_at FROM users WHERE id = $1", [id]);
     if (!users[0]) return reply.code(404).send({ error: "Utente non trovato" });
-    const [invitations, planners, pending, orders] = await Promise.all([
+    const [invitations, planners, pending, orders, albums] = await Promise.all([
       pool.query(`SELECT i.id, i.slug, i.status, i.tier, i.edit_count, i.views, i.created_at, i.config->>'themeId' AS theme,
                          i.config->'event'->>'title' AS title, i.config->'event'->>'eventDate' AS event_date,
                          (SELECT count(*)::int FROM rsvps r WHERE r.invitation_id = i.id) AS rsvps,
@@ -94,12 +94,16 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
       pool.query(`SELECT o.id, o.created_at, COALESCE(o.draft->>'product', 'invitation') AS product, COALESCE(o.draft->>'plan', 'full') AS plan, o.draft->'manual' AS manual
                   FROM orders o WHERE o.user_id = $1 AND ${PENDING} ORDER BY o.created_at`, [id]),
       pool.query(`SELECT o.id, o.created_at, o.status, o.kind, COALESCE(o.draft->>'product', 'invitation') AS product, COALESCE(o.draft->>'plan', 'full') AS plan,
-                         o.draft->'manual' AS manual, o.invitation_id, o.planner_id
+                         o.draft->'manual' AS manual, o.invitation_id, o.planner_id, o.album_id
                   FROM orders o LEFT JOIN invitations i ON i.id = o.invitation_id
                   WHERE COALESCE(i.user_id, o.user_id) = $1 ORDER BY o.created_at DESC LIMIT 30`, [id]),
+      pool.query(`SELECT a.id, a.slug, a.title, to_char(a.event_date, 'YYYY-MM-DD') AS event_date, a.photo_limit, a.uploads_open, a.created_at,
+                         (SELECT count(*)::int FROM album_photos p WHERE p.album_id = a.id) AS photos,
+                         (SELECT count(DISTINCT guest_key)::int FROM album_photos p WHERE p.album_id = a.id) AS guests
+                  FROM albums a WHERE a.user_id = $1 ORDER BY a.created_at DESC`, [id]),
     ]);
     const aiLimit = (await loadAssistantSettings()).settings.callLimit;
-    return { user: users[0], invitations: invitations.rows.map((r) => ({ ...r, assistant_limit: aiLimit + (r.assistant_bonus ?? 0) })), planners: planners.rows, pending: pending.rows, orders: orders.rows };
+    return { user: users[0], invitations: invitations.rows.map((r) => ({ ...r, assistant_limit: aiLimit + (r.assistant_bonus ?? 0) })), planners: planners.rows, pending: pending.rows, orders: orders.rows, albums: albums.rows };
   });
 
   // Assegna un acquisto a mano: compare nell'area del cliente come «da attivare», come uno dal negozio.
@@ -110,7 +114,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     // invitation: Invito VIP (tutti i template, include il planner); premium: Invito Premium (tutti i template, senza
     // planner; solo dalla console); basic: invito base (solo template non Premium, senza planner); planner: solo il planner.
     // savethedate: solo il Save the date. L'Invito VIP (invitation) lo include.
-    const product = b.product === "planner" || b.product === "basic" || b.product === "premium" || b.product === "savethedate" ? b.product : "invitation";
+    const product = b.product === "planner" || b.product === "basic" || b.product === "premium" || b.product === "savethedate" || b.product === "album" ? b.product : "invitation";
     const qty = Math.max(1, Math.min(10, Math.round(Number(b.qty) || 1)));
     const reason = (GRANT_REASONS as readonly string[]).includes(String(b.reason)) ? String(b.reason) : "omaggio";
     const { rows: users } = await pool.query("SELECT id, email FROM users WHERE id = $1", [req.params.id]);
@@ -119,9 +123,11 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     const invitationDraft = { model: "invitation-rsvp", themeId: "", eventType: "wedding", addons: [], tier: "rsvp", manual, ...(product === "basic" ? { plan: "base" } : product === "premium" ? { plan: "premium" } : {}) };
     const rows: Record<string, unknown>[] = [];
     for (let n = 0; n < qty; n++) {
-      if (product !== "planner" && product !== "savethedate") rows.push(invitationDraft);
+      if (product !== "planner" && product !== "savethedate" && product !== "album") rows.push(invitationDraft);
       if (product === "invitation" || product === "savethedate") rows.push({ product: "savethedate", model: "invitation-rsvp", themeId: "", eventType: "wedding", addons: [], tier: "save_the_date", manual });
       if (product === "planner" || product === "invitation") rows.push({ product: "planner", manual });
+      // L'Invito VIP include anche l'album fotografico.
+      if (product === "album" || product === "invitation") rows.push({ product: "album", manual });
     }
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     for (const draft of rows) {
@@ -136,7 +142,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
       const token = await createAccessToken(users[0].id);
       const link = `${appUrl()}/accesso/${token}`;
       const lang = req.cookies.lang === "en" ? "en" : "it";
-      mailed = await sendMail(product === "planner" ? accessEmail({ to: users[0].email, link, lang }) : purchaseEmail({ to: users[0].email, link, lang }), "order")
+      mailed = await sendMail(product === "planner" || product === "album" ? accessEmail({ to: users[0].email, link, lang }) : purchaseEmail({ to: users[0].email, link, lang }), "order")
         .then(() => true)
         .catch(() => false);
     }

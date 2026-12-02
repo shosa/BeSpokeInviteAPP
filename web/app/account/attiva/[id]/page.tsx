@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { ActivateTemplate } from "@/components/ActivateTemplate";
 import { PlannerActivate } from "@/components/account/PlannerActivate";
+import { AlbumActivate } from "@/components/account/AlbumActivate";
 import "../../account.css";
 import { apiPublic, apiServer } from "@/lib/api";
 import { getLang } from "@/lib/i18n";
@@ -23,6 +24,32 @@ export default async function Activate({ params }: { params: Promise<{ id: strin
   const item = pending.find((p) => p.id === id);
   if (!item) redirect("/account");
   const isEn = lang === "en";
+
+  // Album fotografico: si collega a un invito o a un planner, oppure si scrivono i dati dell'evento.
+  if (item.product === "album") {
+    const [inv, pls] = await Promise.all([
+      apiServer<{ id: string; title: string; status: string; tier?: string }[]>("/api/account/invitations").catch(() => []),
+      apiServer<{ id: string; title: string }[]>("/api/account/planners").catch(() => []),
+    ]);
+    const invitations = inv.filter((r) => r.status === "paid" && r.tier !== "save_the_date").map((r) => ({ id: r.id, title: r.title }));
+    const planners = pls.map((p) => ({ id: p.id, title: p.title }));
+    return (
+      <>
+        <Nav current="account" lang={lang} />
+        <main className="wrap narrow act-page">
+          <a className="link act-back" href="/account">{isEn ? "← My account" : "← La mia area"}</a>
+          <ol className="act-steps" aria-label={isEn ? "Steps" : "Passi"}>
+            <li className="is-done"><span>1</span>{isEn ? "Purchase" : "Acquisto"}</li>
+            <li className="is-on"><span>2</span>{isEn ? "Your event" : "Il tuo evento"}</li>
+            <li><span>3</span>{isEn ? "Print the QR" : "Stampa il QR"}</li>
+          </ol>
+          <h1>{isEn ? "Open your photo album" : "Apri il tuo album fotografico"}</h1>
+          <p className="lede">{isEn ? "Your guests scan a QR code at the event, write their name and upload their photos. Start by telling us which event it is." : "I vostri ospiti inquadrano un QR all'evento, scrivono il loro nome e caricano le foto. Iniziate dicendoci di quale evento si tratta."}</p>
+          <AlbumActivate orderId={id} invitations={invitations} planners={planners} lang={isEn ? "en" : "it"} />
+        </main>
+      </>
+    );
+  }
 
   // Acquisto di un planner: nome e data dell'evento, invito da collegare facoltativo.
   if (item.product === "planner") {

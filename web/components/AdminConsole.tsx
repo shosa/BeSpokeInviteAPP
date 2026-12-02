@@ -14,15 +14,16 @@ import { AdminUsers } from "./admin/AdminUsers";
 import { AdminShopify } from "./admin/AdminShopify";
 import { AdminOverview } from "./admin/AdminOverview";
 import { AdminPlanners } from "./admin/AdminPlanners";
+import { AdminAlbums } from "./admin/AdminAlbums";
 import { AdminPro } from "./admin/AdminPro";
 import { CommandPalette } from "./admin/CommandPalette";
 import { MusicLibrary } from "./admin/MusicLibrary";
-import { BookOpen, CalendarHeart, Briefcase, LayoutDashboard, MoreHorizontal, ShoppingBag, Users, Mail, LayoutTemplate, Music, Image as ImageIcon, Search, Store, Send, Sparkles, X, type LucideIcon } from "lucide-react";
+import { Camera, BookOpen, CalendarHeart, Briefcase, LayoutDashboard, MoreHorizontal, ShoppingBag, Users, Mail, LayoutTemplate, Music, Image as ImageIcon, Search, Store, Send, Sparkles, X, type LucideIcon } from "lucide-react";
 import "./admin/console.css";
 import { useT } from "@/lib/lang";
 
 // Navigazione per gruppi: la panoramica in cima, poi vendite, prodotti e impostazioni.
-const ICON: Record<Tab, LucideIcon> = { panoramica: LayoutDashboard, ordini: ShoppingBag, clienti: Users, inviti: Mail, savethedate: CalendarHeart, planner: BookOpen, template: LayoutTemplate, "template-std": CalendarHeart, musica: Music, file: ImageIcon, shopify: Store, email: Send, assistente: Sparkles, pro: Briefcase };
+const ICON: Record<Tab, LucideIcon> = { panoramica: LayoutDashboard, ordini: ShoppingBag, clienti: Users, inviti: Mail, savethedate: CalendarHeart, album: Camera, planner: BookOpen, template: LayoutTemplate, "template-std": CalendarHeart, musica: Music, file: ImageIcon, shopify: Store, email: Send, assistente: Sparkles, pro: Briefcase };
 type Pair = [string, string]; // [italiano, inglese]
 const GROUPS: { title: Pair | null; items: { id: Tab; label: Pair; hint: Pair }[] }[] = [
   { title: null, items: [{ id: "panoramica", label: ["Panoramica", "Overview"], hint: ["Cosa fare oggi e cosa è successo", "What to do today and what happened"] }] },
@@ -39,6 +40,7 @@ const GROUPS: { title: Pair | null; items: { id: Tab; label: Pair; hint: Pair }[
     items: [
       { id: "inviti", label: ["Inviti", "Invitations"], hint: ["Tutti gli inviti", "All invitations"] },
       { id: "savethedate", label: ["Save the date", "Save the dates"], hint: ["Tutti i Save the date", "All save the dates"] },
+      { id: "album", label: ["Album fotografici", "Photo albums"], hint: ["Foto degli ospiti, spazio e tetti", "Guest photos, storage and limits"] },
       { id: "planner", label: ["Planner", "Planners"], hint: ["Tutti i planner", "All planners"] },
       { id: "template", label: ["Template Inviti", "Invitation templates"], hint: ["Cosa scelgono i clienti", "What customers choose from"] },
       { id: "template-std", label: ["Template Save the date", "Save the date templates"], hint: ["Stili dei Save the date, caricamento ZIP", "Save the date styles, ZIP upload"] },
@@ -63,7 +65,7 @@ const MORE_TABS = ALL.filter((x) => !MAIN_TABS.includes(x.id));
 // Indirizzi delle sezioni: /admin/<sezione>[/<id>]. L'elenco planner è /admin/planners (/admin/planner/<id> è
 // l'anteprima di un planner, una pagina a sé).
 const SLUG: Record<Tab, string> = {
-  panoramica: "", ordini: "ordini", clienti: "clienti", pro: "wedding-planner", inviti: "inviti", savethedate: "save-the-date",
+  panoramica: "", ordini: "ordini", clienti: "clienti", pro: "wedding-planner", inviti: "inviti", savethedate: "save-the-date", album: "album",
   planner: "planners", template: "template-inviti", "template-std": "template-save-the-date", musica: "musica", file: "file",
   shopify: "shopify", email: "email", assistente: "bespoke-ai",
 };
@@ -211,6 +213,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
           {tab === "clienti" && <AdminUsers openId={openUser} onOpen={openCustomer} onOpenInvitations={(id) => go("inviti", { userId: id })} />}
           {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("inviti", id); }} />}
           {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("savethedate", id); }} />}
+          {tab === "album" && <AdminAlbums go={go} />}
           {tab === "planner" && <AdminPlanners go={go} openId={openPlanner} onOpen={(id) => { setOpenPlanner(id); pushPath("planner", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "pro" && <AdminPro />}
           {tab === "template" && (catalog ? <ThemesAdmin key="inv" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind !== "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}

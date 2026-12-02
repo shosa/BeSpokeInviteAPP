@@ -72,6 +72,7 @@ import { getShopifyIds, loadShopifySettings, normalizeProduct, normalizeVariant,
 import { isInviteTier } from "@inviteme/shared";
 import { sanitizeDocs } from "./planner";
 import { registerPlannerRoutes } from "./plannerRoutes";
+import { registerAlbumRoutes } from "./albums";
 import { isStudio, registerProRoutes } from "./pro";
 import { changedSections, recordPublish, recordSave } from "./editActivity";
 import { errorToEnglish } from "./errorsEn";
@@ -694,6 +695,7 @@ export async function buildApp() {
 
   // Il planner è un servizio a sé, con le sue rotte (/api/planners/…): plannerRoutes.ts.
   registerPlannerRoutes(app, { requireUser, loadCatalog, requireAdmin });
+  registerAlbumRoutes(app, { requireUser, requireAdmin });
   registerProRoutes(app, { requireUser, requireAdmin, loadCatalog });
 
   // Note del pianificatore: testo libero per l'organizzatore (promemoria, nota del conto alla rovescia). Non va nella pagina invito.
@@ -1411,6 +1413,7 @@ export async function buildApp() {
     let basics = 0;
     let planners = 0;
     let saveTheDates = 0; // l'Invito VIP include un Save the date
+    let albums = 0; // e un album fotografico
     for (const l of order.line_items ?? []) {
       const v = l.variant_id == null ? null : normalizeVariant(String(l.variant_id));
       const prod = l.product_id == null ? null : normalizeProduct(String(l.product_id));
@@ -1418,8 +1421,8 @@ export async function buildApp() {
       if (plannerProduct && prod === plannerProduct) planners += q;
       else if (v && basic && v === basic) basics += q;
       // L'invito completo include il planner (l'invito base no).
-      else if (v && v === base) { invitations += q; planners += q; saveTheDates += q; }
-      else if (v && bundle && v === bundle) { invitations += q; planners += q; saveTheDates += q; }
+      else if (v && v === base) { invitations += q; planners += q; saveTheDates += q; albums += q; }
+      else if (v && bundle && v === bundle) { invitations += q; planners += q; saveTheDates += q; albums += q; }
     }
     if (invitations === 0 && basics === 0 && planners === 0) return false;
     const email = (order.email ?? order.customer?.email ?? "").trim().toLowerCase();
@@ -1442,6 +1445,7 @@ export async function buildApp() {
     for (let n = 0; n < basics; n++) rowsToAdd.push({ id: `${order.id}-base${n === 0 ? "" : `-${n + 1}`}`, draft: { model: c.models[0]?.id ?? "", themeId: "", eventType: "wedding", addons: [], tier: "rsvp", plan: "base" } });
     for (let n = 0; n < planners; n++) rowsToAdd.push({ id: `${order.id}-planner${n === 0 ? "" : `-${n + 1}`}`, draft: { product: "planner" } });
     for (let n = 0; n < saveTheDates; n++) rowsToAdd.push({ id: `${order.id}-std${n === 0 ? "" : `-${n + 1}`}`, draft: { product: "savethedate", model: c.models[0]?.id ?? "", themeId: "", eventType: "wedding", addons: [], tier: "save_the_date" } });
+    for (let n = 0; n < albums; n++) rowsToAdd.push({ id: `${order.id}-album${n === 0 ? "" : `-${n + 1}`}`, draft: { product: "album" } });
     let added = 0;
     for (const [k, r] of rowsToAdd.entries()) {
       const inserted = await pool.query(
@@ -1466,12 +1470,12 @@ export async function buildApp() {
     const user = await requireUser(req, reply);
     if (!user) return;
     const { rows } = await pool.query(
-      "SELECT id, draft, created_at, status_url, pro_client_id FROM orders WHERE user_id = $1 AND source = 'shopify' AND status = 'paid' AND invitation_id IS NULL AND planner_id IS NULL ORDER BY created_at",
+      "SELECT id, draft, created_at, status_url, pro_client_id FROM orders WHERE user_id = $1 AND source = 'shopify' AND status = 'paid' AND invitation_id IS NULL AND planner_id IS NULL AND album_id IS NULL ORDER BY created_at",
       [user.id],
     );
     // Due prodotti: l'invito (si sceglie il template) e il planner (si dà un nome all'evento).
     // pro: invito di un cliente dello studio (si attiva dall'area Pro, non compare tra gli acquisti personali).
-    return rows.map((r) => ({ id: r.id, product: r.draft?.product === "planner" ? "planner" : r.draft?.product === "savethedate" ? "savethedate" : "invitation", plan: r.draft?.plan === "base" ? "base" : "full", createdAt: r.created_at, statusUrl: r.status_url ?? null, pro: Boolean(r.pro_client_id), eventType: r.draft?.eventType ?? "wedding" }));
+    return rows.map((r) => ({ id: r.id, product: r.draft?.product === "planner" ? "planner" : r.draft?.product === "savethedate" ? "savethedate" : r.draft?.product === "album" ? "album" : "invitation", plan: r.draft?.plan === "base" ? "base" : "full", createdAt: r.created_at, statusUrl: r.status_url ?? null, pro: Boolean(r.pro_client_id), eventType: r.draft?.eventType ?? "wedding" }));
   });
 
   // Il cliente sceglie il template in galleria: si crea l'invito con quel tema.
@@ -1483,7 +1487,7 @@ export async function buildApp() {
     const themeId = typeof b.themeId === "string" ? b.themeId : "";
     if (b.eventType !== undefined && !isEventType(b.eventType)) return reply.code(400).send({ error: "Tipo di evento non valido" });
     const { rows } = await pool.query(
-      "SELECT id, user_id, draft, amount_cents, pro_client_id FROM orders WHERE id = $1 AND user_id = $2 AND source = 'shopify' AND status = 'paid' AND invitation_id IS NULL AND COALESCE(draft->>'product', '') <> 'planner'",
+      "SELECT id, user_id, draft, amount_cents, pro_client_id FROM orders WHERE id = $1 AND user_id = $2 AND source = 'shopify' AND status = 'paid' AND invitation_id IS NULL AND COALESCE(draft->>'product', '') NOT IN ('planner', 'album')",
       [orderId, user.id],
     );
     if (!rows[0] || !rows[0].draft) return reply.code(404).send({ error: "Acquisto non trovato o già attivato" });
@@ -1851,7 +1855,7 @@ export async function buildApp() {
     const aiLimit = (await loadAssistantSettings()).settings.callLimit;
     const { rows } = await pool.query(
       `SELECT o.id, o.source, o.status, o.kind, o.created_at, o.status_url, o.draft->>'tier' AS tier, o.draft->>'model' AS model,
-              COALESCE(o.draft->>'product', 'invitation') AS product, COALESCE(o.draft->>'plan', 'full') AS plan, o.planner_id,
+              COALESCE(o.draft->>'product', 'invitation') AS product, COALESCE(o.draft->>'plan', 'full') AS plan, o.planner_id, o.album_id,
               o.draft->'manual'->>'at' AS manual_at, o.user_id AS owner_id,
               o.invitation_id, i.slug, i.status AS invitation_status, i.order_ref, i.config->>'title' AS title,
               i.edit_count, i.assistant_calls, i.assistant_bonus,
@@ -1874,7 +1878,8 @@ export async function buildApp() {
               (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id AND i.tier = 'save_the_date') AS save_the_dates,
               (SELECT count(*)::int FROM planners p WHERE p.user_id = u.id) AS planners,
               (SELECT count(*)::int FROM orders o WHERE o.user_id = u.id AND o.source = 'shopify' AND o.status = 'paid'
-                 AND o.invitation_id IS NULL AND o.planner_id IS NULL) AS pending,
+                 AND o.invitation_id IS NULL AND o.planner_id IS NULL AND o.album_id IS NULL) AS pending,
+              (SELECT count(*)::int FROM albums a WHERE a.user_id = u.id) AS albums,
               (SELECT max(o.created_at) FROM orders o WHERE o.user_id = u.id) AS last_order_at
        FROM users u ORDER BY u.created_at DESC LIMIT 1000`,
     );

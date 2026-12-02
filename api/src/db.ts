@@ -333,6 +333,44 @@ CREATE TABLE IF NOT EXISTS planner_quotes (
 );
 CREATE INDEX IF NOT EXISTS planner_quotes_planner_idx ON planner_quotes(planner_id);
 ALTER TABLE planner_budget_items ADD COLUMN IF NOT EXISTS quote_id uuid REFERENCES planner_quotes(id) ON DELETE CASCADE;
+
+-- Album fotografico: il quarto prodotto. Gli ospiti aprono la pagina pubblica (/f/<slug>, dal QR stampato), scrivono
+-- il loro nome e caricano le foto; il cliente le vede, le scarica e stampa i materiali con il QR. Si collega a un
+-- invito o a un planner (titolo, data e luogo vengono da lì) oppure ha i suoi dati.
+CREATE TABLE IF NOT EXISTS albums (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  slug text NOT NULL UNIQUE,
+  invitation_id uuid REFERENCES invitations(id) ON DELETE SET NULL,
+  planner_id uuid REFERENCES planners(id) ON DELETE SET NULL,
+  title text NOT NULL DEFAULT '',
+  event_date date,
+  venue text NOT NULL DEFAULT '',
+  event_type text NOT NULL DEFAULT 'wedding',
+  settings jsonb NOT NULL DEFAULT '{}'::jsonb,
+  uploads_open boolean NOT NULL DEFAULT true,
+  guest_gallery boolean NOT NULL DEFAULT true,
+  order_ref text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS albums_user_idx ON albums(user_id);
+CREATE TABLE IF NOT EXISTS album_photos (
+  id uuid PRIMARY KEY,
+  album_id uuid NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+  guest_name text NOT NULL,
+  guest_key text NOT NULL,
+  file text NOT NULL,
+  thumb text NOT NULL,
+  width integer NOT NULL DEFAULT 0,
+  height integer NOT NULL DEFAULT 0,
+  bytes integer NOT NULL DEFAULT 0,
+  hidden boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS album_photos_album_idx ON album_photos(album_id, created_at DESC);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS album_id uuid REFERENCES albums(id) ON DELETE SET NULL;
+-- Tetto di foto per album, deciso dalla console album per album: 0 = illimitato. Di serie 50.
+ALTER TABLE albums ADD COLUMN IF NOT EXISTS photo_limit integer NOT NULL DEFAULT 50;
 `;
 
 // Crea lo schema all'avvio. Il lock evita che due istanze lo eseguano insieme.

@@ -149,9 +149,10 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     );
   }
 
-  const [pending, planners, me] = await Promise.all([
+  const [pending, planners, albums, me] = await Promise.all([
     apiServer<PendingPurchase[]>("/api/account/pending").then((l) => l.filter((p) => !p.pro)).catch(() => [] as PendingPurchase[]),
     apiServer<PlannerRow[]>("/api/account/planners").catch(() => [] as PlannerRow[]),
+    apiServer<AlbumRow[]>("/api/account/albums").catch(() => [] as AlbumRow[]),
     apiServer<{ user: { name?: string; email?: string; hasPassword?: boolean; pro?: boolean } | null }>("/api/auth/me").catch(() => ({ user: null })),
   ]);
   const firstName = (me.user?.name ?? "").trim().split(/\s+/)[0] ?? "";
@@ -164,6 +165,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const pendingInv = pending.filter((p) => p.product === "invitation");
   const pendingPlan = pending.filter((p) => p.product === "planner");
   const pendingStd = pending.filter((p) => p.product === "savethedate");
+  const pendingAlbum = pending.filter((p) => p.product === "album");
   const en = lang === "en";
 
   const thumb = (r: Row, cls: string) => {
@@ -230,6 +232,22 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                     <h2>{en ? (pendingStd.length === 1 ? "A save the date to create" : `${pendingStd.length} save the dates to create`) : pendingStd.length === 1 ? "Un Save the date da creare" : `${pendingStd.length} Save the date da creare`}</h2>
                     <p>{en ? "A single animated page with your photo, names, date and countdown, to send before the invitation." : "Una pagina animata con la vostra foto, i nomi, la data e il conto alla rovescia, da mandare prima dell'invito."}</p>
                     <a className="acx-cta is-rose" href={`/account/attiva/${encodeURIComponent(pendingStd[0].id)}`}>{en ? "Create the save the date" : "Crea il Save the date"}</a>
+                  </div>
+                </article>
+              )}
+              {pendingAlbum.length > 0 && (
+                <article className="acx-ticket is-album">
+                  {/* Album fotografico: tre polaroid sovrapposte e un piccolo QR. */}
+                  <div className="acx-pol" aria-hidden="true">
+                    <span className="acx-pol-card is-a"><i /></span>
+                    <span className="acx-pol-card is-b"><i /></span>
+                    <span className="acx-pol-card is-c"><i /><b className="acx-pol-qr" /></span>
+                  </div>
+                  <div className="acx-ticket-text">
+                    <span className="acx-tag">{en ? "Photo album" : "Album fotografico"}</span>
+                    <h2>{en ? (pendingAlbum.length === 1 ? "A photo album to open" : `${pendingAlbum.length} photo albums to open`) : pendingAlbum.length === 1 ? "Un album fotografico da aprire" : `${pendingAlbum.length} album fotografici da aprire`}</h2>
+                    <p>{en ? "Your guests scan a QR code at the event and upload their photos: you find them all in one place." : "I vostri ospiti inquadrano un QR all'evento e caricano le loro foto: le ritrovate tutte in un unico posto."}</p>
+                    <a className="acx-cta is-ink" href={`/account/attiva/${encodeURIComponent(pendingAlbum[0].id)}`}>{en ? "Open the album" : "Apri l'album"}</a>
                   </div>
                 </article>
               )}
@@ -396,7 +414,40 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             </div>
           </section>
         )}
+
+        {albums.length > 0 && (
+          <section className="acx-section is-album" id="album" aria-label={en ? "Photo albums" : "Album fotografici"}>
+            <header className="acx-section-head"><h2>{en ? "Photo albums" : "Album fotografici"}</h2><span>{en ? (albums.length === 1 ? "1 album" : `${albums.length} albums`) : albums.length === 1 ? "1 album" : `${albums.length} album`}</span></header>
+            <div className="acx-online">
+              {albums.map((a) => {
+                const path = `/f/${a.slug}`;
+                return (
+                  <article key={a.id} className="acx-inv acx-album">
+                    <span className="acx-thumb acx-album-thumb" aria-hidden="true">
+                      {a.cover ? <img src={a.cover} alt="" loading="lazy" /> : <span className="acx-album-empty"><i /><i /></span>}
+                    </span>
+                    <div className="acx-inv-body">
+                      <div className="acx-inv-top">
+                        {a.uploadsOpen ? <span className="acx-live"><i />{en ? "Uploads open" : "Caricamento aperto"}</span> : <span className="acx-tag">{en ? "Uploads closed" : "Caricamento chiuso"}</span>}
+                      </div>
+                      <h4>{a.title || (en ? "Photo album" : "Album fotografico")}</h4>
+                      {a.eventDate && <p className="acx-when">{when(a.eventDate)}</p>}
+                      <p className="acx-meta">{en ? `${a.photos} ${a.photos === 1 ? "photo" : "photos"} · ${a.guests} ${a.guests === 1 ? "guest" : "guests"}` : `${a.photos} foto · ${a.guests} ${a.guests === 1 ? "ospite" : "ospiti"}`}</p>
+                      <div className="acx-actions">
+                        <a className="acx-cta is-dark" href={`/album/${a.id}`}>{en ? "Open the album" : "Apri l'album"}</a>
+                        <a className="acx-ico" href={path} target="_blank" rel="noreferrer" aria-label={en ? "Guest page" : "Pagina degli ospiti"} title={en ? "Guest page" : "Pagina degli ospiti"}>{Ico.open}</a>
+                        <span className="acx-copy"><CopyLink path={path} lang={lang} /></span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </main>
     </>
   );
 }
+
+type AlbumRow = { id: string; slug: string; url: string; title: string; eventDate: string | null; uploadsOpen: boolean; photos: number; guests: number; cover: string | null };

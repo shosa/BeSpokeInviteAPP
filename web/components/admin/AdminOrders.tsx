@@ -18,7 +18,8 @@ export type OrderDetail = {
   created_at: string;
   status_url: string | null;
   tier: string | null;
-  product?: "invitation" | "planner" | "savethedate";
+  product?: "invitation" | "planner" | "savethedate" | "album";
+  album_id?: string | null;
   plan?: "base" | "premium" | "full";
   model: string | null;
   invitation_id: string | null;
@@ -50,7 +51,7 @@ const FILTERS: { id: Filter; label: string; en: string }[] = [
 // Acquisto assegnato dalla console (o a mano in passato): id «manuale-…».
 const isManual = (o: OrderDetail) => o.id.startsWith("manuale-");
 // Da attivare: pagato, ma il cliente non ha ancora creato l'invito o il planner.
-const isPending = (o: OrderDetail) => o.status === "paid" && !o.invitation_id && !o.planner_id;
+const isPending = (o: OrderDetail) => o.status === "paid" && !o.invitation_id && !o.planner_id && !o.album_id;
 
 // Righe dello stesso acquisto: un ordine Shopify con le sue righe («…-planner», «…-2», «…-base»), oppure gli
 // acquisti assegnati a mano nello stesso momento allo stesso cliente (es. Invito VIP e il suo planner).
@@ -69,7 +70,7 @@ function groupOrders(list: OrderDetail[]): Group[] {
     return { key, items: sorted, first: sorted[0]! };
   });
 }
-const productOf = (o: OrderDetail, t: (it: string, en: string) => string) => (o.product === "planner" ? "Planner" : o.product === "savethedate" ? "Save the date" : o.plan === "base" ? t("Invito base", "Basic invitation") : o.plan === "premium" ? t("Invito Premium", "Premium invitation") : t("Invito VIP", "VIP invitation"));
+const productOf = (o: OrderDetail, t: (it: string, en: string) => string) => (o.product === "planner" ? "Planner" : o.product === "savethedate" ? "Save the date" : o.product === "album" ? t("Album fotografico", "Photo album") : o.plan === "base" ? t("Invito base", "Basic invitation") : o.plan === "premium" ? t("Invito Premium", "Premium invitation") : t("Invito VIP", "VIP invitation"));
 function statusOf(g: Group, t: (it: string, en: string) => string): { label: string; cls: string } {
   const pending = g.items.filter(isPending).length;
   if (!g.items.every((o) => o.status === "paid")) return { label: t("In attesa", "Pending"), cls: "draft" };
@@ -232,15 +233,17 @@ function GroupDetail({ g, go, t }: { g: Group; go?: Go; t: (it: string, en: stri
             </div>
             <dl className="dt-meta">
               <div><dt>{t("ID riga", "Line ID")}</dt><dd><CopyId value={x.id} keep={24} /></dd></div>
-              {x.product !== "planner" && <div><dt>{t("Invito", "Invitation")}</dt><dd>{x.invitation_id ? `${x.title ?? t("senza titolo", "untitled")} · ${(x.edit_count ?? 0) >= 1 ? t("online", "live") : t("non online", "not live")}` : t("non creato", "not created")}</dd></div>}
+              {x.product !== "planner" && x.product !== "album" && <div><dt>{t("Invito", "Invitation")}</dt><dd>{x.invitation_id ? `${x.title ?? t("senza titolo", "untitled")} · ${(x.edit_count ?? 0) >= 1 ? t("online", "live") : t("non online", "not live")}` : t("non creato", "not created")}</dd></div>}
               {x.invitation_id && x.assistant_limit != null && <div><dt>BeSpoke AI</dt><dd>{t(`${Math.max(0, x.assistant_limit - (x.assistant_calls ?? 0))} rimaste su ${x.assistant_limit}`, `${Math.max(0, x.assistant_limit - (x.assistant_calls ?? 0))} left of ${x.assistant_limit}`)}</dd></div>}
+              {x.product === "album" && <div><dt>{t("Album", "Album")}</dt><dd>{x.album_id ? t("aperto", "opened") : t("non aperto", "not opened")}</dd></div>}
               {x.product === "planner" && <div><dt>Planner</dt><dd>{x.planner_id ? t("creato", "created") : t("non creato", "not created")}</dd></div>}
             </dl>
-            {(x.invitation_id || x.planner_id) && (
+            {(x.invitation_id || x.planner_id || x.album_id) && (
               <div className="dt-acts">
                 {x.invitation_id && <a className="dt-btn is-primary" href={`/editor/${x.invitation_id}`} target="_blank" rel="noopener">{t("Modifica nel builder", "Edit in the builder")}</a>}
                 {x.invitation_id && <a className="dt-btn" href={`/api/admin/invitations/${x.invitation_id}/view`} target="_blank" rel="noopener">{t("Anteprima invito", "Invitation preview")}</a>}
                 {x.invitation_id && go && <button type="button" className="dt-btn" onClick={() => go("inviti", { invitationId: x.invitation_id! })}>{t("Dettaglio invito", "Invitation details")}</button>}
+                {x.album_id && <a className="dt-btn" href={`/album/${x.album_id}`} target="_blank" rel="noopener">{t("Apri l'album", "Open the album")}</a>}
                 {x.planner_id && <a className="dt-btn" href={`/admin/planner/${x.planner_id}`} target="_blank" rel="noopener">{t("Apri planner", "Open planner")}</a>}
               </div>
             )}

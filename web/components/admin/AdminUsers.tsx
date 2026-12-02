@@ -2,20 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarHeart, ExternalLink, Eye, Globe, ListChecks, Mail, PenLine, Search, Send, Ticket, Trash2 } from "lucide-react";
+import { Camera, ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarHeart, ExternalLink, Eye, Globe, ListChecks, Mail, PenLine, Search, Send, Ticket, Trash2 } from "lucide-react";
 import { fmtDate, fmtShort } from "./format";
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
 
-type UserRow = { id: string; email: string; name: string; role: string; invitations: number; live: number; save_the_dates: number; planners: number; pending: number; last_order_at: string | null; created_at: string };
+type UserRow = { id: string; email: string; name: string; role: string; invitations: number; live: number; save_the_dates: number; planners: number; albums?: number; pending: number; last_order_at: string | null; created_at: string };
 type Detail = {
   user: { id: string; email: string; name: string; role: string; created_at: string };
   invitations: { id: string; slug: string; status: string; tier: string | null; edit_count: number; views: number; created_at: string; theme: string | null; title: string | null; event_date: string | null; rsvps: number; assistant_calls: number; assistant_limit: number; live: boolean }[];
   planners: { id: string; title: string; event_date: string | null; invitation_id: string | null; created_at: string; tasks: number; tasks_done: number }[];
   pending: { id: string; created_at: string; product: string; plan?: string; manual: { reason: string } | null }[];
-  orders: { id: string; created_at: string; status: string; kind: string; product: string; plan?: string; manual: { reason: string } | null; invitation_id: string | null; planner_id: string | null }[];
+  orders: { id: string; created_at: string; status: string; kind: string; product: string; plan?: string; manual: { reason: string } | null; invitation_id: string | null; planner_id: string | null; album_id?: string | null }[];
+  albums?: { id: string; slug: string; title: string; event_date: string | null; photo_limit: number; uploads_open: boolean; photos: number; guests: number }[];
 };
-type Product = "invitation" | "premium" | "basic" | "planner" | "savethedate";
+type Product = "invitation" | "premium" | "basic" | "planner" | "savethedate" | "album";
 const REASONS: { id: string; it: string; en: string }[] = [
   { id: "omaggio", it: "Omaggio", en: "Gift" },
   { id: "sostituzione", it: "Sostituzione", en: "Replacement" },
@@ -43,7 +44,7 @@ export function AdminUsers({ openId, onOpen, onOpenInvitations }: { openId?: str
     { id: "tutti", label: t("Tutti", "All"), test: () => true },
     { id: "attivare", label: t("Da attivare", "To activate"), test: (u) => u.pending > 0 },
     { id: "online", label: t("Con invito online", "With a live invitation"), test: (u) => u.live > 0 },
-    { id: "senza", label: t("Senza prodotti", "No products"), test: (u) => u.invitations + u.save_the_dates + u.planners + u.pending === 0 },
+    { id: "senza", label: t("Senza prodotti", "No products"), test: (u) => u.invitations + u.save_the_dates + u.planners + (u.albums ?? 0) + u.pending === 0 },
     { id: "admin", label: "Admin", test: (u) => u.role === "admin" },
   ];
 
@@ -112,7 +113,8 @@ export function AdminUsers({ openId, onOpen, onOpenInvitations }: { openId?: str
                     {u.invitations > 0 && <span className="dt-cnt" title={t("Inviti (online)", "Invitations (live)")}><Mail size={12} aria-hidden="true" />{u.invitations}{u.live > 0 && <span className="dt-live">{u.live}</span>}</span>}
                     {u.save_the_dates > 0 && <span className="dt-cnt" title="Save the date"><CalendarHeart size={12} aria-hidden="true" />{u.save_the_dates}</span>}
                     {u.planners > 0 && <span className="dt-cnt" title="Planner"><BookOpen size={12} aria-hidden="true" />{u.planners}</span>}
-                    {u.invitations + u.save_the_dates + u.planners === 0 && <span className="dt-muted">–</span>}
+                    {(u.albums ?? 0) > 0 && <span className="dt-cnt" title={t("Album fotografici", "Photo albums")}><Camera size={12} aria-hidden="true" />{u.albums}</span>}
+                    {u.invitations + u.save_the_dates + u.planners + (u.albums ?? 0) === 0 && <span className="dt-muted">–</span>}
                   </td>
                   <td className="c-num hide-sm">{u.pending > 0 ? <span className="dt-st is-draft">{u.pending}</span> : <span className="dt-muted">–</span>}</td>
                   <td className="c-date hide-md">{u.last_order_at ? fmtShort(u.last_order_at) : <span className="dt-muted">–</span>}</td>
@@ -184,16 +186,17 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
   if (err) return <div className="dt-page"><button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Clienti", "Customers")}</button><p className="form-error">{err}</p></div>;
   if (!d) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
   const u = d.user;
-  const productName = (p: string, plan?: string) => (p === "planner" ? "Planner" : p === "savethedate" ? "Save the date" : plan === "base" ? t("Invito base", "Basic invitation") : plan === "premium" ? t("Invito Premium", "Premium invitation") : t("Invito VIP", "VIP invitation"));
+  const productName = (p: string, plan?: string) => (p === "planner" ? "Planner" : p === "savethedate" ? "Save the date" : p === "album" ? t("Album fotografico", "Photo album") : plan === "base" ? t("Invito base", "Basic invitation") : plan === "premium" ? t("Invito Premium", "Premium invitation") : t("Invito VIP", "VIP invitation"));
   const reasonName = (r?: string) => { const x = REASONS.find((y) => y.id === r); return x ? t(x.it, x.en) : ""; };
   const nInv = d.invitations.filter((i) => i.tier !== "save_the_date").length;
   const nStd = d.invitations.length - nInv;
   const PRODUCTS: [Product, string, string][] = [
-    ["invitation", t("Invito VIP", "VIP invitation"), t("tutti i template, planner e Save the date", "all templates, planner and save the date")],
+    ["invitation", t("Invito VIP", "VIP invitation"), t("tutti i template, planner, Save the date e album", "all templates, planner, save the date and album")],
     ["premium", t("Invito Premium", "Premium invitation"), t("tutti i template, senza planner", "all templates, no planner")],
     ["basic", t("Invito base", "Basic invitation"), t("template base", "basic templates")],
     ["planner", "Planner", t("solo il planner", "planner only")],
     ["savethedate", "Save the date", t("solo il Save the date", "save the date only")],
+    ["album", t("Album fotografico", "Photo album"), t("solo l'album, foto degli ospiti", "album only, guest photos")],
   ];
 
   return (
@@ -225,7 +228,7 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
 
       <section className="dt-card">
         <h3 className="dt-h">{t("Prodotti", "Products")}</h3>
-        {d.pending.length + d.invitations.length + d.planners.length === 0 ? (
+        {d.pending.length + d.invitations.length + d.planners.length + (d.albums?.length ?? 0) === 0 ? (
           <p className="dt-empty">{t("Nessun invito, Save the date, planner o acquisto.", "No invitations, save the dates, planners or purchases.")}</p>
         ) : (
           <table className="dt-table dt-prods">
@@ -270,6 +273,15 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
                   </tr>
                 );
               })}
+              {(d.albums ?? []).map((al) => (
+                <tr key={al.id}>
+                  <td className="c-kind"><span className="dt-kind"><Camera size={13} aria-hidden="true" />{t("Album", "Album")}</span></td>
+                  <td className="c-title"><b>{al.title || t("Senza titolo", "Untitled")}</b></td>
+                  <td className="c-st"><span className={`dt-st is-${al.uploads_open ? "yes" : "muted"}`}>{al.uploads_open ? t("Aperto", "Open") : t("Chiuso", "Closed")}</span></td>
+                  <td className="hide-md dt-muted">{[al.event_date, t(`${al.photos} / ${al.photo_limit || "∞"} foto`, `${al.photos} / ${al.photo_limit || "∞"} photos`), t(`${al.guests} ospiti`, `${al.guests} guests`)].filter(Boolean).join(" · ")}</td>
+                  <td className="c-acts"><a className="dt-ico is-primary" href={`/album/${al.id}`} target="_blank" rel="noopener" title={t("Apri l'album", "Open the album")} aria-label={t("Apri l'album", "Open the album")}><Eye size={14} /></a></td>
+                </tr>
+              ))}
               {d.planners.map((p) => (
                 <tr key={p.id}>
                   <td className="c-kind"><span className="dt-kind"><BookOpen size={13} aria-hidden="true" />Planner</span></td>
@@ -310,7 +322,7 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
                   <tr key={o.id}>
                     <td className="c-date">{fmtShort(o.created_at)}</td>
                     <td><b>{productName(o.product, o.plan)}</b>{o.manual ? <small>{t(`a mano · ${reasonName(o.manual.reason)}`, `by hand · ${reasonName(o.manual.reason)}`)}</small> : null}</td>
-                    <td className="c-st"><span className={`dt-st is-${o.invitation_id || o.planner_id ? "yes" : "draft"}`}>{o.invitation_id || o.planner_id ? t("Attivato", "Activated") : o.status === "paid" ? t("Da attivare", "To activate") : t("In attesa", "Pending")}</span></td>
+                    <td className="c-st"><span className={`dt-st is-${o.invitation_id || o.planner_id || o.album_id ? "yes" : "draft"}`}>{o.invitation_id || o.planner_id || o.album_id ? t("Attivato", "Activated") : o.status === "paid" ? t("Da attivare", "To activate") : t("In attesa", "Pending")}</span></td>
                     <td className="c-id hide-sm"><CopyId value={o.id} keep={10} /></td>
                   </tr>
                 ))}

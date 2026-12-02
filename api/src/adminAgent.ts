@@ -45,7 +45,8 @@ const WRITE_NOTES = `
 const GLOSSARY = `
 Dominio (Bespoke Invite, inviti digitali su misura):
 - users: clienti e admin (role). Gli ordini arrivano da Shopify (webhook) o sono manuali (id che inizia con "manuale-", draft.manual).
-- orders: draft.product ("invitation" o "planner"), draft.plan ("base" = invito base, "premium" = Invito Premium senza planner, assente = Invito VIP). Un ordine pagato senza invitation_id né planner_id è «da attivare»: il cliente lo attiva scegliendo il template.
+- orders: draft.product ("invitation", "planner", "savethedate" o "album"), draft.plan ("base" = invito base, "premium" = Invito Premium senza planner, assente = Invito VIP). L'Invito VIP include planner, Save the date e album fotografico (righe separate). Un ordine pagato senza invitation_id, planner_id né album_id è «da attivare».
+- albums: album fotografico (quarto prodotto). slug = pagina pubblica /f/<slug> (dal QR stampato), photo_limit = tetto di foto (0 = illimitato, di serie 50), uploads_open, guest_gallery (gli ospiti vedono tutte le foto), collegato a invitation_id o planner_id. album_photos: foto degli ospiti (guest_name, guest_key = hash della chiave del browser, hidden = nascosta agli ospiti). Il tetto si cambia con PATCH /api/admin/albums/:id {photoLimit}.
 - invitations: config = bozza, published_config = versione online; edit_count ≥ 1 = pubblicato (online), slug = link /i/<slug>. status "paid". assistant_calls = richieste BeSpoke AI usate, assistant_bonus = richieste regalate o comprate oltre al limite (callLimit in console).
   config.themeId = template, config.locale = lingua principale, config.extraLocales = lingue tradotte; published_translations = versioni tradotte.
 - rsvps: risposte degli ospiti (answers JSON) per invito. planners e planner_* (guests, tables, budget_items, quotes, tasks, vendors): il planner di un evento, collegato o no a un invito.
