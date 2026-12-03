@@ -5,7 +5,7 @@ import { pool } from "./db";
 // Ogni email esiste in italiano e in inglese: si manda nella lingua di chi la riceve. Le modifiche inglesi
 // stanno sotto la chiave «tipo:en» (es. "access:en").
 
-export const MAIL_KINDS = ["access", "purchase", "order", "rsvp"] as const;
+export const MAIL_KINDS = ["access", "purchase", "order", "rsvp", "remind_activate", "remind_album"] as const;
 export type MailTemplateKind = (typeof MAIL_KINDS)[number];
 export type MailTemplate = { subject: string; title: string; body: string; button: string; footer: string };
 export type MailVars = Partial<Record<"link" | "title" | "amount" | "verdict", string>>;
@@ -16,6 +16,8 @@ export const MAIL_VARIABLES: Record<MailTemplateKind, string[]> = {
   purchase: ["link"],
   order: ["title", "amount", "link"],
   rsvp: ["title", "verdict", "link"],
+  remind_activate: ["link"],
+  remind_album: ["title", "link"],
 };
 
 export const MAIL_LABELS: Record<MailTemplateKind, string> = {
@@ -23,6 +25,8 @@ export const MAIL_LABELS: Record<MailTemplateKind, string> = {
   purchase: "Acquisto confermato (Shopify)",
   order: "Pagamento ricevuto",
   rsvp: "Avviso di risposta",
+  remind_activate: "Promemoria: attiva l'acquisto",
+  remind_album: "Promemoria: attiva l'album",
 };
 
 export const MAIL_TEMPLATE_DEFAULTS: Record<MailTemplateKind, MailTemplate> = {
@@ -54,6 +58,20 @@ export const MAIL_TEMPLATE_DEFAULTS: Record<MailTemplateKind, MailTemplate> = {
     button: "Vedi le risposte",
     footer: "",
   },
+  remind_activate: {
+    subject: "Il tuo acquisto ti aspetta",
+    title: "Manca solo un passo",
+    body: "Il tuo acquisto su Bespoke Invite non è ancora attivato. Entra con il link personale: scegli il template e comincia a prepararlo quando vuoi.",
+    button: "Entra e attiva",
+    footer: "Il link è personale: non condividerlo con altri.",
+  },
+  remind_album: {
+    subject: "L'album fotografico di {{title}} è pronto da attivare",
+    title: "Le foto dei tuoi ospiti, tutte in un posto",
+    body: "Con l'album fotografico i tuoi ospiti caricano le foto della giornata dal telefono, inquadrando un QR. Attivalo dalla tua area: in un minuto hai il link e il QR da stampare.",
+    button: "Attiva l'album",
+    footer: "Il link è personale: non condividerlo con altri.",
+  },
 };
 
 export const MAIL_TEMPLATE_DEFAULTS_EN: Record<MailTemplateKind, MailTemplate> = {
@@ -84,6 +102,20 @@ export const MAIL_TEMPLATE_DEFAULTS_EN: Record<MailTemplateKind, MailTemplate> =
     body: "A guest {{verdict}} for {{title}}.",
     button: "See the replies",
     footer: "",
+  },
+  remind_activate: {
+    subject: "Your purchase is waiting for you",
+    title: "Just one step left",
+    body: "Your Bespoke Invite purchase isn't activated yet. Sign in with your personal link: choose the template and start preparing it whenever you like.",
+    button: "Sign in and activate",
+    footer: "This link is personal: don't share it with others.",
+  },
+  remind_album: {
+    subject: "The photo album for {{title}} is ready to activate",
+    title: "Your guests' photos, all in one place",
+    body: "With the photo album your guests upload the day's photos from their phone by scanning a QR code. Activate it from your area: in a minute you'll have the link and the QR code to print.",
+    button: "Activate the album",
+    footer: "This link is personal: don't share it with others.",
   },
 };
 

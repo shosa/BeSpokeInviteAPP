@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, LayoutTemplate, Mail, Search, ShoppingBag, Store, User, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, LayoutTemplate, Mail, Search, ShoppingBag, Store, User, type LucideIcon } from "lucide-react";
 import { useLang } from "@/lib/lang";
 import type { Go, Tab } from "./types";
 
@@ -32,6 +32,7 @@ export function CommandPalette({ go, onClose }: { go: Go; onClose: () => void })
   }, [q]);
 
   const sections: { id: Tab; it: string; en: string; icon: LucideIcon }[] = [
+    { id: "eventi", it: "Eventi", en: "Events", icon: CalendarDays },
     { id: "ordini", it: "Ordini", en: "Orders", icon: ShoppingBag },
     { id: "template", it: "Template", en: "Templates", icon: LayoutTemplate },
     { id: "shopify", it: "Shopify", en: "Shopify", icon: Store },
@@ -46,7 +47,7 @@ export function CommandPalette({ go, onClose }: { go: Go; onClose: () => void })
       for (const u of res.users) out.push({ key: `u-${u.id}`, group: t("Clienti", "Customers"), icon: User, title: u.name || u.email, sub: u.email, run: () => go("clienti", { userId: u.id }) });
       for (const i of res.invitations) out.push({ key: `i-${i.id}`, group: t("Inviti", "Invitations"), icon: Mail, title: i.title || i.slug, sub: `${i.live ? t("online", "live") : t("non pubblicato", "not published")} · ${i.email}`, run: () => go("inviti", { invitationId: i.id }) });
       for (const p of res.planners) out.push({ key: `p-${p.id}`, group: "Planner", icon: BookOpen, title: p.title || t("Senza titolo", "Untitled"), sub: p.email, run: () => window.open(`/admin/planner/${p.id}`, "_blank") });
-      for (const o of res.orders) out.push({ key: `o-${o.id}`, group: t("Ordini", "Orders"), icon: ShoppingBag, title: o.id, sub: `${o.product === "planner" ? "Planner" : t("Invito", "Invitation")} · ${o.email ?? ""}`, run: () => (o.user_id ? go("clienti", { userId: o.user_id }) : go("ordini")) });
+      for (const o of res.orders) out.push({ key: `o-${o.id}`, group: t("Ordini", "Orders"), icon: ShoppingBag, title: o.id, sub: `${o.product === "planner" ? "Planner" : t("Invito", "Invitation")} · ${o.email ?? ""}`, run: () => go("ordini", { orderId: o.id }) });
     }
     return out;
   }, [q, res, en]); // eslint-disable-line react-hooks/exhaustive-deps

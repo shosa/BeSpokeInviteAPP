@@ -79,7 +79,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     if (!(await requireAdmin(req, reply))) return;
     if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Utente non trovato" });
     const id = req.params.id;
-    const { rows: users } = await pool.query("SELECT id, email, name, role, created_at FROM users WHERE id = $1", [id]);
+    const { rows: users } = await pool.query("SELECT id, email, name, role, created_at, phone, source, notes, tags FROM users WHERE id = $1", [id]);
     if (!users[0]) return reply.code(404).send({ error: "Utente non trovato" });
     const [invitations, planners, pending, orders, albums] = await Promise.all([
       pool.query(`SELECT i.id, i.slug, i.status, i.tier, i.edit_count, i.views, i.created_at, i.config->>'themeId' AS theme,
@@ -197,7 +197,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     if (q.length < 2) return { users: [], invitations: [], planners: [], orders: [] };
     const like = `%${escapeLike(q)}%`;
     const [users, invitations, planners, orders] = await Promise.all([
-      pool.query("SELECT id, name, email FROM users WHERE name ILIKE $1 OR email ILIKE $1 ORDER BY created_at DESC LIMIT 5", [like]),
+      pool.query("SELECT id, name, email FROM users WHERE name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 ORDER BY created_at DESC LIMIT 5", [like]),
       pool.query(`SELECT i.id, i.slug, i.config->'event'->>'title' AS title, i.edit_count >= 1 AS live, u.email FROM invitations i JOIN users u ON u.id = i.user_id
                   WHERE i.slug ILIKE $1 OR coalesce(i.config->'event'->>'title', '') ILIKE $1 OR i.id::text ILIKE $1 ORDER BY i.created_at DESC LIMIT 5`, [like]),
       pool.query("SELECT p.id, p.title, u.email FROM planners p JOIN users u ON u.id = p.user_id WHERE p.title ILIKE $1 OR p.id::text ILIKE $1 ORDER BY p.created_at DESC LIMIT 5", [like]),

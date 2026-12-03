@@ -11,7 +11,7 @@ type Settings = { fromName: string; fromEmail: string; replyTo: string; notifyRs
 type Result = { at: string; ok: boolean; error?: string; kind: string } | null;
 type Text = { subject: string; title: string; body: string; button: string; footer: string };
 type TemplateInfo = { kind: TemplateKind; label: string; variables: string[]; current: Text; defaults: Text; currentEn: Text; defaultsEn: Text };
-type TemplateKind = "access" | "purchase" | "order" | "rsvp";
+type TemplateKind = "access" | "purchase" | "order" | "rsvp" | "remind_activate" | "remind_album";
 type Payload = { settings: Settings; provider: "resend" | "outbox"; keyPresent: boolean; fromPreview: string; lastResult: Result; templates: TemplateInfo[] };
 const FIELDS: { key: keyof Text; label: string; en: string; multi?: boolean }[] = [
   { key: "subject", label: "Oggetto", en: "Subject" },
@@ -26,8 +26,8 @@ const KIND_LABEL: Record<"it" | "en", Record<string, string>> = {
   en: { invite: "guest invitation", rsvp: "reply notice", order: "payment confirmation", test: "test", other: "email" },
 };
 const TEMPLATE_LABEL: Record<"it" | "en", Record<TemplateKind, string>> = {
-  it: { access: "Link di accesso", purchase: "Acquisto confermato (Shopify)", order: "Pagamento ricevuto", rsvp: "Avviso di risposta" },
-  en: { access: "Sign-in link", purchase: "Purchase confirmed (Shopify)", order: "Payment received", rsvp: "Reply notice" },
+  it: { access: "Link di accesso", purchase: "Acquisto confermato (Shopify)", order: "Pagamento ricevuto", rsvp: "Avviso di risposta", remind_activate: "Promemoria: attiva l'acquisto", remind_album: "Promemoria: attiva l'album" },
+  en: { access: "Sign-in link", purchase: "Purchase confirmed (Shopify)", order: "Payment received", rsvp: "Reply notice", remind_activate: "Reminder: activate the purchase", remind_album: "Reminder: activate the album" },
 };
 
 export function AdminMail() {

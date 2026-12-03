@@ -6,10 +6,11 @@ import { Camera, ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarHeart, Externa
 import { fmtDate, fmtShort } from "./format";
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
+import { CrmFields } from "./CrmFields";
 
 type UserRow = { id: string; email: string; name: string; role: string; invitations: number; live: number; save_the_dates: number; planners: number; albums?: number; pending: number; last_order_at: string | null; created_at: string };
 type Detail = {
-  user: { id: string; email: string; name: string; role: string; created_at: string };
+  user: { id: string; email: string; name: string; role: string; created_at: string; phone: string; source: string; notes: string; tags: string[] };
   invitations: { id: string; slug: string; status: string; tier: string | null; edit_count: number; views: number; created_at: string; theme: string | null; title: string | null; event_date: string | null; rsvps: number; assistant_calls: number; assistant_limit: number; live: boolean }[];
   planners: { id: string; title: string; event_date: string | null; invitation_id: string | null; created_at: string; tasks: number; tasks_done: number }[];
   pending: { id: string; created_at: string; product: string; plan?: string; manual: { reason: string } | null }[];
@@ -225,6 +226,11 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
           <div><dt>{t("Ordini", "Orders")}</dt><dd>{d.orders.length}</dd></div>
         </dl>
       </header>
+
+      <section className="dt-card">
+        <h3 className="dt-h">{t("Contatti e CRM", "Contacts and CRM")}</h3>
+        <div className="crm-wrap"><CrmFields userId={u.id} initial={{ phone: u.phone ?? "", source: u.source ?? "", notes: u.notes ?? "", tags: u.tags ?? [] }} /></div>
+      </section>
 
       <section className="dt-card">
         <h3 className="dt-h">{t("Prodotti", "Products")}</h3>

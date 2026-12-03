@@ -1,137 +1,150 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookOpen, CheckCircle2, Globe, Mail, MessageCircle, PenLine, ShoppingBag } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useLang } from "@/lib/lang";
-import { fmtDate } from "./format";
-import type { Go } from "./types";
+import { fmtEuro } from "./format";
+import { ProductChips, type EventRow } from "./AdminEvents";
+import type { Go, Tab } from "./types";
 
-// Panoramica: cosa c'è da fare e cosa è successo. Niente importi né numeri di vendita: quelli stanno su Shopify.
-type Overview = {
-  counts: { pending: number; live: number; in_progress: number; published_30: number; planners: number; planners_linked: number; rsvps_7: number; customers_30: number };
-  stale: { id: string; created_at: string; product: string; user_id: string; name: string; email: string }[];
-  todo: { kind: "shopify-planner" | "stale-pending" | "mail-failed" | "themes-off" | "past-events" | "idle-unpublished"; count?: number }[];
-  mail: { ok: boolean; error?: string; at: string } | null;
-  themesOff: string[];
-  recent: { kind: "order" | "planner" | "rsvp" | "invitation" | "publish"; at: string; detail: string | null; who: string | null; user_id: string | null; ref: string | null }[];
-  editing: { id: string; title: string | null; user_id: string; name: string; email: string; editor_seen_at: string; since: string | null }[];
+// Panoramica: numeri del periodo, imbuto dall'acquisto all'evento, cose da fare oggi, prossimi eventi e chi è nel
+// builder adesso. Si aggiorna ogni 30 secondi finché è aperta.
+type Dashboard = {
+  days: number;
+  kpis: { newEvents: number; newEventsPrev: number; pending: number; pendingOld: number; published: number; publishes: number; activated: number; photos: number; photoAlbums: number; spentCents: number };
+  funnel: { label: string; n: number }[];
+  todo: { kind: "pending-old" | "soon-noalbum" | "done-week" | "idle" | "shopify-planner" | "mail-failed"; count: number; view?: string; tab?: string }[];
+  upcoming: EventRow[];
+  editing: { id: string; title: string | null; user_id: string; name: string; email: string; editor_seen_at: string }[];
 };
+const FUNNEL_EN: Record<string, string> = { Acquistati: "Purchased", Attivati: "Activated", "Invito pubblicato": "Invitation published", "Album attivato": "Album activated", "Ricarica AI comprata": "AI top-up bought" };
 
 export function AdminOverview({ go }: { go: Go }) {
   const en = useLang() === "en";
   const t = (it: string, eng: string) => (en ? eng : it);
-  const [data, setData] = useState<Overview | null>(null);
+  const [days, setDays] = useState(30);
+  const [d, setD] = useState<Dashboard | null>(null);
   const [failed, setFailed] = useState(false);
 
-  // Si aggiorna ogni 30 secondi: «Adesso nell'editor» resta attuale finché la panoramica è aperta.
   useEffect(() => {
-    const load = () => fetch("/api/admin/overview").then((r) => (r.ok ? r.json() : Promise.reject())).then(setData).catch(() => setFailed(true));
+    const load = () => fetch(`/api/admin/dashboard?days=${days}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setFailed(true));
     void load();
     const id = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000);
     return () => clearInterval(id);
-  }, []);
+  }, [days]);
 
   if (failed) return <p className="form-error">{t("Panoramica non disponibile.", "Overview not available.")}</p>;
-  if (!data) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
-  const c = data.counts;
-
-  const todoItem = (x: Overview["todo"][number]) => {
+  if (!d) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
+  const k = d.kpis;
+  const period = days === 7 ? t("7 giorni", "7 days") : days === 30 ? t("30 giorni", "30 days") : t("12 mesi", "12 months");
+  const diff = k.newEvents - k.newEventsPrev;
+  const kpis: { label: string; value: string; trend: string; tone: "up" | "warn" | "soft"; act: () => void }[] = [
+    { label: t("Nuovi eventi", "New events"), value: String(k.newEvents), trend: diff === 0 ? t("come il periodo prima", "same as the period before") : t(`${diff > 0 ? "+" : ""}${diff} sul periodo prima`, `${diff > 0 ? "+" : ""}${diff} on the period before`), tone: diff > 0 ? "up" : "soft", act: () => go("eventi") },
+    { label: t("Acquisti da attivare", "Purchases to activate"), value: String(k.pending), trend: k.pendingOld ? t(`${k.pendingOld} da più di 7 giorni`, `${k.pendingOld} for over 7 days`) : t("nessuno in ritardo", "none overdue"), tone: k.pendingOld ? "warn" : "soft", act: () => go("eventi", { view: "pending" }) },
+    { label: t("Inviti pubblicati", "Invitations published"), value: String(k.published), trend: k.activated ? t(`${Math.round((k.published / Math.max(1, k.activated)) * 100)}% degli attivati`, `${Math.round((k.published / Math.max(1, k.activated)) * 100)}% of activated`) : t(`${k.publishes} pubblicazioni`, `${k.publishes} publishes`), tone: "soft", act: () => go("inviti") },
+    { label: t("Foto caricate dagli ospiti", "Photos uploaded by guests"), value: k.photos.toLocaleString(en ? "en-GB" : "it-IT"), trend: k.photoAlbums === 1 ? t("in 1 album", "in 1 album") : t(`in ${k.photoAlbums} album`, `in ${k.photoAlbums} albums`), tone: "soft", act: () => go("album") },
+    { label: t("Incassato", "Revenue"), value: fmtEuro(k.spentCents), trend: t("dai nuovi eventi del periodo", "from the period's new events"), tone: "soft", act: () => go("ordini") },
+  ];
+  const top = Math.max(1, ...d.funnel.map((f) => f.n));
+  const todo = (x: Dashboard["todo"][number]): { dot: string; title: string; detail: string } => {
     switch (x.kind) {
-      case "shopify-planner":
-        return { tone: "warn", title: t("ID del prodotto planner mancante", "Planner product ID missing"), text: t("Gli acquisti del planner dal negozio non vengono riconosciuti.", "Planner purchases from the shop aren't recognised."), cta: t("Apri Shopify", "Open Shopify"), act: () => go("shopify") };
-      case "stale-pending":
-        return { tone: "info", title: t(`${x.count} ${x.count === 1 ? "acquisto non attivato" : "acquisti non attivati"} da più di 3 giorni`, `${x.count} ${x.count === 1 ? "purchase" : "purchases"} not activated for over 3 days`), text: data.stale.map((s) => s.name || s.email).slice(0, 4).join(", "), cta: t("Vedi gli ordini", "See the orders"), act: () => go("ordini") };
-      case "mail-failed":
-        return { tone: "warn", title: t("Ultima email non consegnata", "Last email not delivered"), text: data.mail?.error ?? "", cta: t("Apri Email", "Open Email"), act: () => go("email") };
-      case "themes-off":
-        return { tone: "info", title: t(`${x.count} ${x.count === 1 ? "template disattivato" : "template disattivati"}`, `${x.count} disabled ${x.count === 1 ? "template" : "templates"}`), text: data.themesOff.slice(0, 4).join(", "), cta: t("Apri Template", "Open Templates"), act: () => go("template") };
-      case "idle-unpublished":
-        return { tone: "info", title: t(`${x.count} ${x.count === 1 ? "invito attivato e mai pubblicato" : "inviti attivati e mai pubblicati"} da più di 7 giorni`, `${x.count} ${x.count === 1 ? "invitation" : "invitations"} activated but never published for over 7 days`), text: t("Il cliente si è fermato: forse vale la pena contattarlo.", "The customer has stopped: it may be worth getting in touch."), cta: t("Apri Inviti", "Open Invitations"), act: () => go("inviti") };
-      case "past-events":
-        return { tone: "info", title: t(`${x.count} inviti con l'evento passato da più di una settimana`, `${x.count} invitations whose event was over a week ago`), text: t("Restano online: controlla se qualcuno va chiuso.", "They're still online: check whether any should be closed."), cta: t("Apri Inviti", "Open Invitations"), act: () => go("inviti") };
+      case "pending-old": return { dot: "amber", title: t("Acquisti non attivati da 7 giorni", "Purchases not activated for 7 days"), detail: t("mandare il promemoria con il link di accesso", "send the reminder with the sign-in link") };
+      case "soon-noalbum": return { dot: "blue", title: t("Eventi entro 30 giorni senza album", "Events within 30 days without an album"), detail: t("proporre l'album e il QR da stampare", "suggest the album and the printable QR") };
+      case "done-week": return { dot: "violet", title: t("Eventi conclusi questa settimana", "Events that ended this week"), detail: t("chiedere una recensione", "ask for a review") };
+      case "idle": return { dot: "red", title: t("Clienti fermi nel builder", "Customers idle in the builder"), detail: t("nessuna modifica da 14 giorni", "no changes for 14 days") };
+      case "shopify-planner": return { dot: "red", title: t("ID del prodotto planner mancante", "Planner product ID missing"), detail: t("gli acquisti del planner dal negozio non vengono riconosciuti", "planner purchases from the shop aren't recognised") };
+      case "mail-failed": return { dot: "red", title: t("Ultima email non consegnata", "Last email not delivered"), detail: t("controlla le impostazioni email", "check the email settings") };
     }
   };
 
-  const recentLabel = (r: Overview["recent"][number]) => {
-    if (r.kind === "order") return r.detail === "planner" ? t("Nuovo acquisto: planner", "New purchase: planner") : t("Nuovo acquisto: invito", "New purchase: invitation");
-    if (r.kind === "planner") return t(`Planner creato · ${r.detail ?? ""}`, `Planner created · ${r.detail ?? ""}`);
-    if (r.kind === "publish") return t(`Invito pubblicato · ${r.detail ?? ""}`, `Invitation published · ${r.detail ?? ""}`);
-    if (r.kind === "rsvp") return t(`Nuova risposta · ${r.detail ?? "invito"}`, `New reply · ${r.detail ?? "invitation"}`);
-    return t(`Invito creato · ${r.detail ?? "senza titolo"}`, `Invitation created · ${r.detail ?? "untitled"}`);
-  };
-  const recentIcon = { order: ShoppingBag, planner: BookOpen, rsvp: MessageCircle, invitation: Mail, publish: Globe } as const;
-
   return (
-    <div className="ov">
-      <section className="ov-stats" aria-label={t("Stato", "Status")}>
-        <button type="button" className={`ov-stat${c.pending ? " is-accent" : ""}`} onClick={() => go("ordini")}><span>{t("Da attivare", "To activate")}</span><strong>{c.pending}</strong><small>{t("acquisti in attesa del cliente", "purchases waiting for the customer")}</small></button>
-        <button type="button" className="ov-stat" onClick={() => go("inviti")}><span>{t("Inviti online", "Live invitations")}</span><strong>{c.live}</strong><small>{t(`${c.in_progress} in preparazione`, `${c.in_progress} in progress`)}</small></button>
-        <button type="button" className="ov-stat" onClick={() => go("planner")}><span>Planner</span><strong>{c.planners}</strong><small>{t(`${c.planners_linked} collegati a un invito`, `${c.planners_linked} linked to an invitation`)}</small></button>
-        <div className="ov-stat"><span>{t("Risposte · 7 giorni", "Replies · 7 days")}</span><strong>{c.rsvps_7}</strong><small>{t("dagli ospiti degli inviti", "from invitation guests")}</small></div>
+    <div className="ov2">
+      <div className="ov2-bar">
+        <div className="ov2-period" role="group" aria-label={t("Periodo", "Period")}>
+          {[7, 30, 365].map((n) => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}>{n === 7 ? t("7 giorni", "7 days") : n === 30 ? t("30 giorni", "30 days") : t("12 mesi", "12 months")}</button>)}
+        </div>
+      </div>
+
+      <section className="ov2-kpis" aria-label={t("Numeri del periodo", "Numbers for the period")}>
+        {kpis.map((x) => (
+          <button key={x.label} type="button" className="ov2-kpi" onClick={x.act}>
+            <span>{x.label}</span>
+            <b>{x.value}</b>
+            <small className={`is-${x.tone}`}>{x.trend}</small>
+          </button>
+        ))}
       </section>
 
-      {data.editing.length > 0 && (
-        <section className="ac-card ov-live" aria-label={t("Adesso nell'editor", "In the editor now")}>
-          <div className="ov-card-head"><h2><span className="ov-live-dot" aria-hidden="true" />{t("Adesso nell'editor", "In the editor now")}</h2><span className="hint">{data.editing.length}</span></div>
-          <ul>
-            {data.editing.map((e) => {
-              const mins = e.since ? Math.max(1, Math.round((Date.now() - new Date(e.since).getTime()) / 60_000)) : null;
-              return (
-                <li key={e.id}>
-                  <span className="ov-ico is-edit" aria-hidden="true"><PenLine size={15} /></span>
-                  <button type="button" className="ov-feed-main" onClick={() => go("inviti", { invitationId: e.id })}>
-                    <b>{e.title || t("Invito senza titolo", "Untitled invitation")}</b>
-                    <small>{e.name || e.email}{mins ? ` · ${t(`da ${mins} min`, `for ${mins} min`)}` : ""}</small>
-                  </button>
-                  <span className="ov-live-tag">{t("In modifica ora", "Editing now")}</span>
-                </li>
-              );
-            })}
+      <div className="ov2-row">
+        <section className="dt-card ov2-card">
+          <h2>{t("Dall'acquisto all'evento", "From purchase to event")}</h2>
+          <p className="dt-note">{t(`Dove si fermano i clienti, ultimi ${period}.`, `Where customers stop, last ${period}.`)}</p>
+          <ul className="ov2-funnel">
+            {d.funnel.map((f, i) => (
+              <li key={f.label}>
+                <span>{en ? FUNNEL_EN[f.label] ?? f.label : f.label}</span>
+                <span className="ov2-track"><i style={{ width: `${(f.n / top) * 100}%`, opacity: 1 - i * 0.15 }} /></span>
+                <b>{f.n}</b>
+                <small>{d.funnel[0].n ? `${Math.round((f.n / d.funnel[0].n) * 100)}%` : "—"}</small>
+              </li>
+            ))}
           </ul>
         </section>
-      )}
 
-      <div className="ov-row">
-        <section className="ac-card ov-todo" aria-label={t("Da fare", "To do")}>
-          <div className="ov-card-head"><h2>{t("Da fare", "To do")}</h2><span className="hint">{data.todo.length ? `${data.todo.length}` : ""}</span></div>
-          {data.todo.length === 0 ? (
-            <p className="ov-clear"><CheckCircle2 size={18} aria-hidden="true" />{t("Tutto a posto: niente da sistemare.", "All good: nothing to fix.")}</p>
-          ) : (
-            <ul>
-              {data.todo.map((x) => {
-                const i = todoItem(x);
+        <section className="dt-card ov2-card">
+          <div className="ov2-card-head"><h2>{t("Da fare oggi", "To do today")}</h2><button type="button" className="dt-link" onClick={() => go("eventi")}>{t("Tutti gli eventi", "All events")}</button></div>
+          {d.todo.length === 0 ? <p className="ov2-clear"><CheckCircle2 size={18} aria-hidden="true" />{t("Niente in sospeso. Tutto in ordine.", "Nothing pending. All in order.")}</p> : (
+            <ul className="ov2-todo">
+              {d.todo.map((x) => {
+                const v = todo(x);
                 return (
-                  <li key={x.kind} className={`is-${i.tone}`}>
-                    <span className="ov-dot" aria-hidden="true" />
-                    <div><b>{i.title}</b>{i.text && <small>{i.text}</small>}</div>
-                    <button type="button" className="ov-go" onClick={i.act}>{i.cta} →</button>
+                  <li key={x.kind}>
+                    <button type="button" onClick={() => (x.view ? go("eventi", { view: x.view }) : go((x.tab ?? "panoramica") as Tab))}>
+                      <i className={`is-${v.dot}`} aria-hidden="true" />
+                      <span><b>{v.title}</b><small>{v.detail}</small></span>
+                      {x.kind !== "shopify-planner" && x.kind !== "mail-failed" && <em>{x.count}</em>}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
                   </li>
                 );
               })}
             </ul>
           )}
         </section>
-
-        <section className="ac-card ov-feed" aria-label={t("Attività recente", "Recent activity")}>
-          <div className="ov-card-head"><h2>{t("Attività recente", "Recent activity")}</h2></div>
-          <ul>
-            {data.recent.map((r, i) => {
-              const Icon = recentIcon[r.kind];
-              const open = () => (r.kind === "planner" && r.ref ? window.open(`/admin/planner/${r.ref}`, "_blank") : r.user_id ? go("clienti", { userId: r.user_id }) : undefined);
-              return (
-                <li key={i}>
-                  <span className={`ov-ico is-${r.kind}`} aria-hidden="true"><Icon size={15} /></span>
-                  <button type="button" className="ov-feed-main" onClick={open}><b>{recentLabel(r)}</b>{r.who && <small>{r.who}</small>}</button>
-                  <time>{fmtDate(r.at)}</time>
-                </li>
-              );
-            })}
-            {data.recent.length === 0 && <li className="hint">{t("Ancora niente.", "Nothing yet.")}</li>}
-          </ul>
-        </section>
       </div>
 
-      <p className="hint ov-foot">{t(`Negli ultimi 30 giorni: ${c.customers_30} nuovi clienti, ${c.published_30} inviti pubblicati. Vendite e incassi sono su Shopify.`, `Last 30 days: ${c.customers_30} new customers, ${c.published_30} invitations published. Sales and revenue are on Shopify.`)}</p>
+      {d.editing.length > 0 && (
+        <section className="dt-card ov2-card">
+          <div className="ov2-card-head"><h2><span className="ov-live-dot" aria-hidden="true" />{t("Adesso nel builder", "In the builder now")}</h2></div>
+          <ul className="ov2-editing">
+            {d.editing.map((x) => (
+              <li key={x.id}><button type="button" onClick={() => go("inviti", { invitationId: x.id })}><b>{x.title || t("Senza titolo", "Untitled")}</b><small>{x.name || x.email}</small></button></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="dt-card">
+        <div className="ov2-card-head is-pad"><h2>{t("Prossimi eventi", "Upcoming events")}</h2><button type="button" className="dt-link" onClick={() => go("eventi", { view: "next60" })}>{t("Tutti gli eventi →", "All events →")}</button></div>
+        {d.upcoming.length === 0 ? <p className="dt-empty">{t("Nessun evento in programma.", "No upcoming events.")}</p> : (
+          <div className="ev-scroll">
+            <table className="dt-table ov2-up">
+              <thead><tr><th className="c-date">{t("Quando", "When")}</th><th>{t("Evento", "Event")}</th><th className="hide-sm">{t("Cliente", "Customer")}</th><th className="c-num">{t("Confermati", "Confirmed")}</th><th className="c-prods hide-sm">{t("Prodotti", "Products")}</th></tr></thead>
+              <tbody>
+                {d.upcoming.map((e) => (
+                  <tr key={e.key} tabIndex={0} onClick={() => go("eventi", { eventKey: e.key })} onKeyDown={(x) => { if (x.key === "Enter") go("eventi", { eventKey: e.key }); }}>
+                    <td className="c-date">{new Date(`${e.date}T12:00:00`).toLocaleDateString(en ? "en-GB" : "it-IT", { weekday: "short", day: "numeric", month: "short" })}</td>
+                    <td><b>{e.title || t("Senza titolo", "Untitled")}</b>{e.venue ? <small>{e.venue}</small> : null}</td>
+                    <td className="hide-sm">{e.customer.name || e.customer.email}</td>
+                    <td className="c-num">{e.rsvps ? `${e.people} · ${e.rsvps} ${t("risp.", "repl.")}` : "—"}</td>
+                    <td className="c-prods hide-sm"><ProductChips p={e.products} en={en} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

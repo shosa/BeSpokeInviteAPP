@@ -67,6 +67,7 @@ import { getAllMailTemplates, isMailKind, loadMailTemplates, rsvpVerdict, saveMa
 import { renderMail } from "./mail";
 import { registerAdminInvitations } from "./adminInvitations";
 import { registerAdminConsole } from "./adminConsole";
+import { cleanPhone, registerAdminEvents, registerNavCounts } from "./adminEvents";
 import { registerAdminMedia } from "./adminMedia";
 import { getShopifyIds, loadShopifySettings, normalizeProduct, normalizeVariant, resolveCreditsId, shopLinks, shopifyStatus, saveShopifyIds, testShopify, validateShopifyIds } from "./shopifySettings";
 import { isInviteTier } from "@inviteme/shared";
@@ -1359,7 +1360,11 @@ export async function buildApp() {
     email?: string;
     total_price: string;
     currency: string;
-    customer?: { first_name?: string | null; last_name?: string | null; email?: string | null };
+    customer?: { first_name?: string | null; last_name?: string | null; email?: string | null; phone?: string | null };
+    phone?: string | null;
+    billing_address?: { phone?: string | null } | null;
+    shipping_address?: { phone?: string | null } | null;
+    discount_codes?: { code?: string | null }[] | null;
     line_items?: { variant_id?: number | string | null; product_id?: number | string | null; quantity?: number }[];
     customer_locale?: string | null;
     order_status_url?: string | null;
@@ -1441,6 +1446,10 @@ export async function buildApp() {
       [randomUUID(), email, name],
     );
     const userId = userRows[0].id as string;
+    // Telefono (se il cliente non ne ha già uno) e codici sconto dell'ordine, per il CRM della console.
+    const phone = cleanPhone(order.phone || order.customer?.phone || order.billing_address?.phone || order.shipping_address?.phone || "");
+    if (phone) await pool.query("UPDATE users SET phone = $2 WHERE id = $1 AND phone = ''", [userId, phone]);
+    const discountCodes = (order.discount_codes ?? []).map((d) => String(d?.code ?? "").trim().slice(0, 60)).filter(Boolean).slice(0, 10);
     const c = await loadCatalog();
     // Link di stato dell'ordine su Shopify: serve al cliente per tornare alla sua pagina d'acquisto. Solo https.
     const statusUrl = typeof order.order_status_url === "string" && /^https:\/\//.test(order.order_status_url) ? order.order_status_url : null;
@@ -1454,8 +1463,8 @@ export async function buildApp() {
     let added = 0;
     for (const [k, r] of rowsToAdd.entries()) {
       const inserted = await pool.query(
-        "INSERT INTO orders (id, user_id, invitation_id, amount_cents, currency, source, status, kind, draft, status_url) VALUES ($1, $2, NULL, $3, $4, 'shopify', 'paid', 'initial', $5, $6) ON CONFLICT (id) DO NOTHING",
-        [r.id, userId, k === 0 ? Math.round(Number(order.total_price) * 100) : 0, order.currency, JSON.stringify(r.draft), statusUrl],
+        "INSERT INTO orders (id, user_id, invitation_id, amount_cents, currency, source, status, kind, draft, status_url, discount_codes) VALUES ($1, $2, NULL, $3, $4, 'shopify', 'paid', 'initial', $5, $6, $7) ON CONFLICT (id) DO NOTHING",
+        [r.id, userId, k === 0 ? Math.round(Number(order.total_price) * 100) : 0, order.currency, JSON.stringify(r.draft), statusUrl, k === 0 && discountCodes.length ? discountCodes : null],
       );
       added += inserted.rowCount ?? 0;
     }
@@ -2026,6 +2035,8 @@ export async function buildApp() {
 
   registerAdminInvitations(app, requireAdmin);
   registerInvitationAssets(app, requireAdmin);
+  registerAdminEvents(app, requireAdmin);
+  registerNavCounts(app, requireAdmin);
   registerAdminConsole(app, {
     requireAdmin,
     enabledThemeIds: async () => (await loadCatalog()).themes.map((t) => ({ id: t.manifest.id, name: t.manifest.name, enabled: t.enabled })),

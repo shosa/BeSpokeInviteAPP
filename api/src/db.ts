@@ -373,6 +373,15 @@ CREATE INDEX IF NOT EXISTS album_photos_album_idx ON album_photos(album_id, crea
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS album_id uuid REFERENCES albums(id) ON DELETE SET NULL;
 -- Tetto di foto per album, deciso dalla console album per album: 0 = illimitato. Di serie 50.
 ALTER TABLE albums ADD COLUMN IF NOT EXISTS photo_limit integer NOT NULL DEFAULT 50;
+-- CRM della console: campi del cliente scritti a mano (telefono, provenienza, note interne, etichette). Il telefono e
+-- i codici sconto arrivano anche dagli ordini Shopify. Le righe di events possono riguardare un cliente (promemoria).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone text NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS notes text NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_codes text[];
+ALTER TABLE events ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS detail jsonb;
 `;
 
 // Crea lo schema all'avvio. Il lock evita che due istanze lo eseguano insieme.
