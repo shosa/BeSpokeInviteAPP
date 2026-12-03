@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronDown, Eye, Globe, ListChecks, PenLine, Search, Trash2
 import { useT } from "@/lib/lang";
 import { fmtShort } from "./format";
 import type { Go } from "./types";
+import { useCrumbs } from "./crumbs";
 
 // Inviti dei clienti: ricerca, filtri (anche per attività nell'editor), dettaglio con la cronologia delle modifiche,
 // azioni (richieste AI, elimina con conferma dello slug).
@@ -192,6 +193,10 @@ function InvitationPage({ id, std, go, onBack, onChanged }: { id: string; std: b
     onBack();
   }
 
+  useCrumbs(d ? [
+    { label: d.name || d.email, go: go ? () => go("clienti", { userId: d.user_id }) : undefined },
+    { label: d.config.event?.title ? String(d.config.event.title) : d.slug },
+  ] : null);
   const back = <button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{std ? t("Tutti i Save the date", "All save the dates") : t("Tutti gli inviti", "All invitations")}</button>;
   if (err) return <div className="dt-page">{back}<div className="dt-card"><p className="dt-empty">{err}</p></div></div>;
   if (!d) return <div className="dt-page">{back}<p className="hint">{t("Caricamento…", "Loading…")}</p></div>;

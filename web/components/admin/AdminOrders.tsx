@@ -6,6 +6,7 @@ import { fmtDate, fmtShort } from "./format";
 import { useT } from "@/lib/lang";
 import { toast } from "sonner";
 import type { Go } from "./types";
+import { useCrumbs } from "./crumbs";
 import { CopyId } from "./CopyId";
 import { csvCell } from "@inviteme/shared";
 
@@ -190,6 +191,11 @@ export function AdminOrders({ go, openId, onOpen }: { go?: Go; openId?: string; 
 
 // Pagina di un ordine: intestazione (cliente, data, stato, prodotti), poi i dettagli e una scheda per prodotto.
 function OrderPage({ g, onBack, go, t }: { g?: Group; onBack: () => void; go?: Go; t: (it: string, en: string) => string }) {
+  const f = g?.first;
+  useCrumbs(f ? [
+    ...(f.user_id ? [{ label: f.user_name || f.email || "–", go: go ? () => go("clienti", { userId: f.user_id! }) : undefined }] : []),
+    { label: `${t("Ordine", "Order")} ${f.id.replace(/-.*$/, "") || f.id}` },
+  ] : null);
   const back = <button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Tutti gli ordini", "All orders")}</button>;
   if (!g) return <div className="dt-page">{back}<div className="dt-card"><p className="dt-empty">{t("Ordine non trovato.", "Order not found.")}</p></div></div>;
   const o = g.first;

@@ -7,6 +7,7 @@ import { fmtDate, fmtShort } from "./format";
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
 import { CrmFields } from "./CrmFields";
+import { useCrumbs } from "./crumbs";
 
 type UserRow = { id: string; email: string; name: string; role: string; invitations: number; live: number; save_the_dates: number; planners: number; albums?: number; pending: number; last_order_at: string | null; created_at: string };
 type Detail = {
@@ -184,6 +185,7 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
     if (await post(`/api/admin/users/${id}`, { role }, "PATCH")) { toast.success(t("Ruolo aggiornato.", "Role updated.")); void load(); }
   }
 
+  useCrumbs(d ? [{ label: d.user.name || d.user.email }] : null);
   if (err) return <div className="dt-page"><button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Clienti", "Customers")}</button><p className="form-error">{err}</p></div>;
   if (!d) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
   const u = d.user;

@@ -6,6 +6,7 @@ import { ArrowLeft, Check, EyeOff, ExternalLink, Infinity as InfinityIcon, Layou
 import { useT } from "@/lib/lang";
 import { fmtDate, fmtShort } from "./format";
 import type { Go } from "./types";
+import { useCrumbs } from "./crumbs";
 
 type Row = {
   id: string; slug: string; url: string; title: string; event_date: string | null; photo_limit: number; uploads_open: boolean; guest_gallery: boolean; created_at: string;
@@ -110,6 +111,7 @@ function AlbumPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void 
     void loadPhotos(0);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useCrumbs(d ? [{ label: d.user.name || d.user.email, go: () => go("clienti", { userId: d.user.id }) }, { label: d.title || t("Senza titolo", "Untitled") }] : null);
   const back = <button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Tutti gli album", "All albums")}</button>;
   if (d === null) return <div className="dt-page">{back}<div className="dt-card"><p className="dt-empty">{t("Album non trovato.", "Album not found.")}</p></div></div>;
   if (!d) return <div className="dt-page">{back}<p className="hint">{t("Caricamento…", "Loading…")}</p></div>;

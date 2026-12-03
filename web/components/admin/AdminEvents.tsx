@@ -8,6 +8,7 @@ import { useLang } from "@/lib/lang";
 import { fmtEuro } from "./format";
 import { CrmFields, type Crm } from "./CrmFields";
 import type { Go } from "./types";
+import { useCrumbs } from "./crumbs";
 
 // CRM, Eventi: ogni evento raccoglie il cliente, i suoi contatti e quello che ha comprato per l'occasione (invito,
 // Save the date, planner, album). Elenco con viste salvate e filtri; un clic apre la scheda (/admin/eventi/<chiave>).
@@ -271,6 +272,10 @@ function EventPage({ eventKey, go, onBack }: { eventKey: string; go: Go; onBack:
   const [busy, setBusy] = useState(false);
   const load = () => fetch(`/api/admin/events/${encodeURIComponent(eventKey)}`).then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => setD(null));
   useEffect(() => { void load(); }, [eventKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useCrumbs(d ? [
+    { label: d.customer.name || d.customer.email, go: () => go("clienti", { userId: d.customer.id }) },
+    { label: d.event.title || (d.event.stage === "todo" ? t("Acquisto da attivare", "Purchase to activate") : t("Senza titolo", "Untitled")) },
+  ] : null);
 
   const back = <button type="button" className="dt-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />{t("Tutti gli eventi", "All events")}</button>;
   if (d === null) return <div className="dt-page">{back}<div className="dt-card"><p className="dt-empty">{t("Evento non trovato.", "Event not found.")}</p></div></div>;

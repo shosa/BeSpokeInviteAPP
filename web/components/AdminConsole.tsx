@@ -18,6 +18,7 @@ import { AdminAlbums } from "./admin/AdminAlbums";
 import { AdminEvents, type View } from "./admin/AdminEvents";
 import { AdminPro } from "./admin/AdminPro";
 import { CommandPalette } from "./admin/CommandPalette";
+import { CrumbCtx, type Crumb } from "./admin/crumbs";
 import { MusicLibrary } from "./admin/MusicLibrary";
 import { Camera, BookOpen, CalendarDays, CalendarHeart, Briefcase, LayoutDashboard, MoreHorizontal, ShoppingBag, Users, Mail, LayoutTemplate, Music, Image as ImageIcon, Search, Store, Send, Sparkles, X, type LucideIcon } from "lucide-react";
 import "./admin/console.css";
@@ -99,6 +100,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
   const [openAlbum, setOpenAlbum] = useState<string | undefined>(start.tab === "album" ? start.id : undefined);
   const [openEvent, setOpenEvent] = useState<string | undefined>(start.tab === "eventi" ? start.id : undefined);
   const [eventView, setEventView] = useState<View | undefined>(undefined);
+  const [crumbs, setCrumbs] = useState<Crumb[] | null>(null);
   const [counts, setCounts] = useState<Partial<Record<Tab | "pending", number>>>({});
 
   // Indietro e avanti del browser: la console torna alla sezione (e alla scheda) dell'indirizzo.
@@ -188,6 +190,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
   const needsShopify = shopify !== null && !shopify.configured && !shopify.demo;
 
   return (
+    <CrumbCtx.Provider value={setCrumbs}>
     <main className="ac">
       <aside className="ac-side" aria-label={tt("Sezioni della console", "Console sections")}>
         <div className="ac-brand">
@@ -225,7 +228,12 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
         <header className="ac-head">
           <nav className="ac-crumbs" aria-label={tt("Percorso", "Breadcrumb")}>
             {(() => { const g = GROUPS.find((x) => x.items.some((i) => i.id === tab)); return g?.title ? <><span>{t(g.title)}</span><span aria-hidden="true">/</span></> : null; })()}
-            {detailOpen ? <><button type="button" onClick={() => go(tab)}>{current ? t(current.label) : ""}</button><span aria-hidden="true">/</span><b>{tt("Scheda", "Details")}</b></> : <b>{current ? t(current.label) : ""}</b>}
+            {detailOpen ? <>
+              <button type="button" onClick={() => go(tab)}>{current ? t(current.label) : ""}</button>
+              {(crumbs?.length ? crumbs : [{ label: tt("Scheda", "Details") }]).map((c, i, all) => (
+                <span key={i} className="ac-crumb"><span aria-hidden="true">/</span>{c.go && i < all.length - 1 ? <button type="button" onClick={c.go}>{c.label}</button> : <b aria-current={i === all.length - 1 ? "page" : undefined}>{c.label}</b>}</span>
+              ))}
+            </> : <b>{current ? t(current.label) : ""}</b>}
           </nav>
           <div className="ac-headside">
             {shopify && (
@@ -303,5 +311,6 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
       {searching && <CommandPalette go={go} onClose={() => setSearching(false)} />}
       <AdminAgent />
     </main>
+    </CrumbCtx.Provider>
   );
 }

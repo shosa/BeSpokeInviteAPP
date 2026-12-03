@@ -5,6 +5,7 @@ import { ArrowLeft, Eye, Search } from "lucide-react";
 import { useLang } from "@/lib/lang";
 import { fmtDate, fmtShort } from "./format";
 import type { Go } from "./types";
+import { useCrumbs } from "./crumbs";
 
 type Row = { id: string; title: string; event_date: string | null; venue: string; created_at: string; invitation_id: string | null; invitation_title: string | null; user_id: string; name: string; email: string; guests: number; tasks: number; tasks_done: number };
 
@@ -28,8 +29,10 @@ export function AdminPlanners({ go, openId, onOpen }: { go: Go; openId?: string;
     fetch(`/api/admin/planners?q=${encodeURIComponent(openId)}`).then((r) => (r.ok ? r.json() : [])).then((l: Row[]) => setSingle(l.find((x) => x.id === openId) ?? null)).catch(() => setSingle(null));
   }, [openId, rows]);
 
+  const opened = openId ? rows?.find((r) => r.id === openId) ?? single : null;
+  useCrumbs(opened ? [{ label: opened.name || opened.email, go: () => go("clienti", { userId: opened.user_id }) }, { label: opened.title || t("Senza titolo", "Untitled") }] : null);
   if (openId) {
-    const p = rows?.find((r) => r.id === openId) ?? single;
+    const p = opened;
     const back = <button type="button" className="dt-back" onClick={() => onOpen(undefined)}><ArrowLeft size={15} aria-hidden="true" />{t("Tutti i planner", "All planners")}</button>;
     if (p === null) return <div className="dt-page">{back}<div className="dt-card"><p className="dt-empty">{t("Planner non trovato.", "Planner not found.")}</p></div></div>;
     if (!p) return <div className="dt-page">{back}<p className="hint">{t("Caricamento…", "Loading…")}</p></div>;
