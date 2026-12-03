@@ -243,7 +243,7 @@ function GroupDetail({ g, go, t }: { g: Group; go?: Go; t: (it: string, en: stri
                 {x.invitation_id && <a className="dt-btn is-primary" href={`/admin/builder/${x.invitation_id}`} target="_blank" rel="noopener">{t("Modifica nel builder", "Edit in the builder")}</a>}
                 {x.invitation_id && <a className="dt-btn" href={`/api/admin/invitations/${x.invitation_id}/view`} target="_blank" rel="noopener">{t("Anteprima invito", "Invitation preview")}</a>}
                 {x.invitation_id && go && <button type="button" className="dt-btn" onClick={() => go("inviti", { invitationId: x.invitation_id! })}>{t("Dettaglio invito", "Invitation details")}</button>}
-                {x.album_id && <a className="dt-btn" href={`/album/${x.album_id}`} target="_blank" rel="noopener">{t("Apri l'album", "Open the album")}</a>}
+                {x.album_id && <a className="dt-btn" href={`/admin/album/${x.album_id}`}>{t("Scheda dell'album", "Album page")}</a>}
                 {x.planner_id && <a className="dt-btn" href={`/admin/planner/${x.planner_id}`} target="_blank" rel="noopener">{t("Apri planner", "Open planner")}</a>}
               </div>
             )}

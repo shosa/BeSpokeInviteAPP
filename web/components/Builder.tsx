@@ -63,7 +63,7 @@ export type Manage = {
   assistantTopup?: boolean; // ricarica dei crediti attiva su Shopify
   assistantPack?: number; // richieste per pacchetto
   templateMusic?: string | null; // brano incluso nel template, copiato nell'invito alla creazione
-  themeChange?: { available: boolean; locked: string[] }; // cambio di template: una sola volta per invito
+  themeChange?: { available: boolean; locked: string[]; custom?: boolean }; // cambio di template: una sola volta per invito; custom = bloccato dalle modifiche su misura dell'admin
   assistantUnlimited?: boolean; // amministratore: BeSpoke AI illimitato
   adminEditing?: boolean; // aperto da un amministratore dalla console: l'invito è di un cliente
   ownEnvelope?: boolean; // busta-video su misura caricata dall'amministratore (al posto di quella del template)

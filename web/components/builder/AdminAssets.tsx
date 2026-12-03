@@ -114,8 +114,8 @@ export function AdminAssets({ invitationId, lang, onClose, onChanged }: { invita
           <button type="button" className="aa-x" aria-label={t("Chiudi", "Close")} disabled={!!busy} onClick={onClose}><X size={18} /></button>
         </header>
         <p className="aa-lede">{t(
-          "Sostituisci per questo invito i file del template: la busta, i video di sfondo, le grafiche. Il cliente non li vede tra le sue opzioni e non li perde salvando; valgono subito anche sulla pagina online.",
-          "Replace the template's files for this invitation only: the envelope, background videos, graphics. The customer doesn't see them among their options and won't lose them by saving; they go live immediately.",
+          "Sostituisci per questo invito i file del template: la busta, i video di sfondo, le grafiche. Il cliente non li vede tra le sue opzioni e non li perde salvando; valgono subito anche sulla pagina online. Con almeno una sostituzione il cliente non può più cambiare template dal suo builder.",
+          "Replace the template's files for this invitation only: the envelope, background videos, graphics. The customer doesn't see them among their options and won't lose them by saving; they go live immediately. With at least one replacement the customer can no longer change template from their builder.",
         )}</p>
 
         {failed && <p className="aa-err" role="alert">{t("Non riesco a leggere i file di questo invito.", "Could not load this invitation's files.")}</p>}

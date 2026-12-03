@@ -73,7 +73,7 @@ import { isInviteTier } from "@inviteme/shared";
 import { sanitizeDocs } from "./planner";
 import { registerPlannerRoutes } from "./plannerRoutes";
 import { registerAlbumRoutes } from "./albums";
-import { assetsFor, registerInvitationAssets } from "./invitationAssets";
+import { assetsFor, hasOverrides, registerInvitationAssets } from "./invitationAssets";
 import { isStudio, registerProRoutes } from "./pro";
 import { changedSections, recordPublish, recordSave } from "./editActivity";
 import { errorToEnglish } from "./errorsEn";
@@ -420,7 +420,8 @@ export async function buildApp() {
       catalog: c,
       hasRsvp: hasRsvp(c, inv.config),
       // Cambio di template dal builder: una sola volta per invito. locked: template Premium esclusi dall'invito base.
-      themeChange: { available: !inv.theme_changed_at, locked },
+      // Con modifiche su misura dell'amministratore il cliente non cambia più template (l'amministratore sì).
+      themeChange: { available: !inv.theme_changed_at && (user.role === "admin" || !hasOverrides(inv.asset_overrides)), locked, custom: hasOverrides(inv.asset_overrides) },
     };
   });
 
@@ -613,6 +614,7 @@ export async function buildApp() {
     const inv = await ownedInvitation(req.params.id, user.id);
     if (!inv) return reply.code(404).send({ error: "Invito non trovato" });
     if (inv.theme_changed_at) return reply.code(409).send({ error: "Il template di questo invito è già stato cambiato una volta" });
+    if (user.role !== "admin" && hasOverrides(inv.asset_overrides)) return reply.code(409).send({ error: "Questo invito ha elementi preparati su misura per te: il template non si cambia più. Scrivici se vuoi cambiarlo." });
     const c = await loadCatalog();
     const themeId = String((req.body as { themeId?: unknown } | undefined)?.themeId ?? "");
     const theme = getTheme(c, themeId);

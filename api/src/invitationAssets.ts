@@ -37,6 +37,15 @@ export function assetsFor(stored: unknown, themeId: string): AssetOverrides | un
   return Object.keys(out).length ? out : undefined;
 }
 
+// L'invito ha qualcosa su misura dall'amministratore (busta propria o un file del template sostituito, su qualunque
+// template): da quel momento il cliente non cambia più template dal suo builder, perché il lavoro su misura andrebbe perso.
+export function hasOverrides(stored: unknown): boolean {
+  if (!stored || typeof stored !== "object") return false;
+  const s = stored as Stored;
+  if (typeof s.envelope === "string" || typeof s.envelopePoster === "string") return true;
+  return Object.values(s.files ?? {}).some((f) => f && typeof f === "object" && Object.keys(f).length > 0);
+}
+
 type Slot = { key: string; kind: "video" | "image"; role: string; original: string; override: string | null };
 
 // I file del template che la pagina di questo invito usa davvero (bozza e versione online), con il loro ruolo.

@@ -279,7 +279,10 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
                   <td className="c-title"><b>{al.title || t("Senza titolo", "Untitled")}</b></td>
                   <td className="c-st"><span className={`dt-st is-${al.uploads_open ? "yes" : "muted"}`}>{al.uploads_open ? t("Aperto", "Open") : t("Chiuso", "Closed")}</span></td>
                   <td className="hide-md dt-muted">{[al.event_date, t(`${al.photos} / ${al.photo_limit || "∞"} foto`, `${al.photos} / ${al.photo_limit || "∞"} photos`), t(`${al.guests} ospiti`, `${al.guests} guests`)].filter(Boolean).join(" · ")}</td>
-                  <td className="c-acts"><a className="dt-ico is-primary" href={`/album/${al.id}`} target="_blank" rel="noopener" title={t("Apri l'album", "Open the album")} aria-label={t("Apri l'album", "Open the album")}><Eye size={14} /></a></td>
+                  <td className="c-acts">
+                    <a className="dt-ico is-primary" href={`/admin/album/${al.id}`} title={t("Scheda dell'album", "Album page")} aria-label={t("Scheda dell'album", "Album page")}><Eye size={14} /></a>
+                    <a className="dt-ico" href={`/album/${al.id}`} target="_blank" rel="noopener" title={t("Apri il cruscotto del cliente", "Open the customer's dashboard")} aria-label={t("Apri il cruscotto del cliente", "Open the customer's dashboard")}><ExternalLink size={14} /></a>
+                  </td>
                 </tr>
               ))}
               {d.planners.map((p) => (

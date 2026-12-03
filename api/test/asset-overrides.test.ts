@@ -50,3 +50,14 @@ describe("sostituzioni dei file del template", () => {
     assert.equal(assetsFor({}, "a"), undefined);
   });
 });
+
+describe("modifiche su misura e cambio di template", () => {
+  it("hasOverrides riconosce busta propria e file sostituiti, non le sostituzioni tolte", async () => {
+    const { hasOverrides } = await import("../src/invitationAssets");
+    assert.equal(hasOverrides({}), false);
+    assert.equal(hasOverrides(null), false);
+    assert.equal(hasOverrides({ files: { a: {} } }), false);
+    assert.equal(hasOverrides({ envelope: "/api/media/e.mp4" }), true);
+    assert.equal(hasOverrides({ files: { a: { "assets/x.jpg": "/api/media/1.jpg" } } }), true);
+  });
+});

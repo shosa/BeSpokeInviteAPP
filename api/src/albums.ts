@@ -206,6 +206,67 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     return rows.map((r) => ({ ...r, bytes: Number(r.bytes), url: publicUrl(r.slug) }));
   });
 
+  // Scheda dell'album per la console: tutto quello che serve a capirlo (cliente, evento, collegamenti, acquisto,
+  // impostazioni, numeri). Le foto si leggono con /api/albums/:id/photos (aperta anche all'amministratore).
+  app.get<{ Params: { id: string } }>("/api/admin/albums/:id", async (req, reply) => {
+    if (!(await requireAdmin(req, reply))) return;
+    if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Album non trovato" });
+    const { rows } = await pool.query(
+      `SELECT a.*, to_char(a.event_date, 'YYYY-MM-DD') AS event_date_s, u.email, u.name FROM albums a JOIN users u ON u.id = a.user_id WHERE a.id = $1`,
+      [req.params.id],
+    );
+    const a = rows[0];
+    if (!a) return reply.code(404).send({ error: "Album non trovato" });
+    const [stats, links, orders] = await Promise.all([
+      albumStats(a.id),
+      linkInfo(a),
+      pool.query("SELECT id, source, amount_cents, created_at FROM orders WHERE album_id = $1 OR (id = $2 AND $2 IS NOT NULL) ORDER BY created_at", [a.id, a.order_ref ?? null]),
+    ]);
+    return {
+      id: a.id, slug: a.slug, url: publicUrl(a.slug), title: a.title, eventDate: a.event_date_s ?? null, venue: a.venue, eventType: a.event_type,
+      uploadsOpen: a.uploads_open, guestGallery: a.guest_gallery, photoLimit: a.photo_limit, settings: settingsOf(a), createdAt: a.created_at,
+      user: { id: a.user_id, email: a.email, name: a.name },
+      stats, ...links,
+      orders: orders.rows.map((o) => ({ id: o.id, source: o.source, amountCents: o.amount_cents, createdAt: o.created_at })),
+    };
+  });
+
+  // Elimina l'album con tutte le foto (righe e file). Serve il link dell'album (slug) come conferma.
+  // purchase=keep (di serie): l'acquisto resta e torna «da attivare» nell'account del cliente.
+  // purchase=remove: si cancella anche l'acquisto dell'album (solo righe d'ordine dell'album, mai un invito o un planner).
+  app.delete<{ Params: { id: string }; Querystring: { confirm?: string; purchase?: string } }>("/api/admin/albums/:id", async (req, reply) => {
+    if (!(await requireAdmin(req, reply))) return;
+    if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Album non trovato" });
+    const { rows } = await pool.query("SELECT id, slug FROM albums WHERE id = $1", [req.params.id]);
+    const a = rows[0];
+    if (!a) return reply.code(404).send({ error: "Album non trovato" });
+    if (req.query.confirm !== a.slug) return reply.code(400).send({ error: "Per confermare scrivi il codice dell'album" });
+    const client = await pool.connect();
+    let photos = 0;
+    let removedOrders = 0;
+    try {
+      await client.query("BEGIN");
+      if (req.query.purchase === "remove") {
+        const r = await client.query(
+          `DELETE FROM orders WHERE album_id = $1 AND COALESCE(draft->>'product', '') = 'album' AND invitation_id IS NULL AND planner_id IS NULL`,
+          [a.id],
+        );
+        removedOrders = r.rowCount ?? 0;
+      }
+      photos = (await client.query("SELECT count(*)::int AS n FROM album_photos WHERE album_id = $1", [a.id])).rows[0].n;
+      await client.query("DELETE FROM albums WHERE id = $1", [a.id]); // le foto vanno via in cascata, l'ordine resta senza album
+      await client.query("INSERT INTO events (type, invitation_id) VALUES ('admin_delete_album', NULL)");
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK");
+      throw e;
+    } finally {
+      client.release();
+    }
+    await removeAlbumFiles(a.id);
+    return { ok: true, photos, removedOrders };
+  });
+
   // Tetto di foto di un album: un numero (1–100000) oppure 0 = illimitato. E apertura del caricamento.
   app.patch<{ Params: { id: string } }>("/api/admin/albums/:id", async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return;

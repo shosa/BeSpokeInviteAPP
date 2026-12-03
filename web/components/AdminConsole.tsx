@@ -88,6 +88,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
   const [openUser, setOpenUser] = useState<string | undefined>(start.tab === "clienti" ? start.id : undefined);
   const [openOrder, setOpenOrder] = useState<string | undefined>(start.tab === "ordini" ? start.id : undefined);
   const [openPlanner, setOpenPlanner] = useState<string | undefined>(start.tab === "planner" ? start.id : undefined);
+  const [openAlbum, setOpenAlbum] = useState<string | undefined>(start.tab === "album" ? start.id : undefined);
 
   // Indietro e avanti del browser: la console torna alla sezione (e alla scheda) dell'indirizzo.
   useEffect(() => {
@@ -98,6 +99,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
       setOpenUser(next === "clienti" ? id : undefined);
       setOpenOrder(next === "ordini" ? id : undefined);
       setOpenPlanner(next === "planner" ? id : undefined);
+      setOpenAlbum(next === "album" ? id : undefined);
       setInvitationId(next === "inviti" || next === "savethedate" ? id : undefined);
       setClientId(undefined);
       setSearching(false);
@@ -147,6 +149,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
     if (next === "clienti") setOpenUser(target?.userId);
     if (next === "ordini") setOpenOrder(undefined);
     if (next === "planner") setOpenPlanner(undefined);
+    if (next === "album") setOpenAlbum(undefined);
     if (next === "savethedate") setInvitationId(target?.invitationId);
     if (next === "inviti") { setClientId(target?.userId); setInvitationId(target?.invitationId); }
     pushPath(next, next === "clienti" ? target?.userId : next === "inviti" || next === "savethedate" ? target?.invitationId : undefined);
@@ -213,7 +216,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
           {tab === "clienti" && <AdminUsers openId={openUser} onOpen={openCustomer} onOpenInvitations={(id) => go("inviti", { userId: id })} />}
           {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("inviti", id); }} />}
           {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("savethedate", id); }} />}
-          {tab === "album" && <AdminAlbums go={go} />}
+          {tab === "album" && <AdminAlbums go={go} openId={openAlbum} onOpen={(id) => { setOpenAlbum(id); pushPath("album", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "planner" && <AdminPlanners go={go} openId={openPlanner} onOpen={(id) => { setOpenPlanner(id); pushPath("planner", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "pro" && <AdminPro />}
           {tab === "template" && (catalog ? <ThemesAdmin key="inv" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind !== "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
