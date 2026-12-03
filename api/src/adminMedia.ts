@@ -32,10 +32,11 @@ async function usage(): Promise<Map<string, Use[]>> {
       out.set(n, list);
     }
   };
-  const inv = await pool.query("SELECT id, slug, config, published_config, planner FROM invitations");
+  const inv = await pool.query("SELECT id, slug, config, published_config, planner, asset_overrides FROM invitations");
   for (const r of inv.rows) {
     const draft = mediaNames(r.config);
-    const live = mediaNames(r.published_config);
+    // I file del template sostituiti dall'amministratore valgono subito sulla pagina online.
+    const live = new Set([...mediaNames(r.published_config), ...mediaNames(r.asset_overrides)]);
     const extra = mediaNames(r.planner);
     const title = String(r.config?.event?.title ?? r.published_config?.event?.title ?? "") || "Senza titolo";
     for (const n of new Set([...draft, ...live, ...extra])) add(new Set([n]), { kind: "invito", id: r.id, title, slug: r.slug, draft: draft.has(n) || extra.has(n), live: live.has(n) });

@@ -209,7 +209,7 @@ function InvitationPage({ id, std, go, onBack, onChanged }: { id: string; std: b
           <div className="ordp-tags"><span className={`dt-st is-${st[0]}`}>{st[1]}</span>{go ? <button type="button" className="dt-link" onClick={() => go("clienti", { userId: d.user_id })}>{d.name || d.email}</button> : <span>{d.name || d.email}</span>}</div>
         </div>
         <div className="dt-acts ordp-acts">
-          <a className="dt-btn is-primary" href={`/editor/${d.id}`} target="_blank" rel="noopener"><PenLine size={14} aria-hidden="true" />{t("Modifica nel builder", "Edit in the builder")}</a>
+          <a className="dt-btn is-primary" href={`/admin/builder/${d.id}`} target="_blank" rel="noopener"><PenLine size={14} aria-hidden="true" />{t("Modifica nel builder", "Edit in the builder")}</a>
           <a className="dt-btn" href={`/api/admin/invitations/${d.id}/view`} target="_blank" rel="noopener"><Eye size={14} aria-hidden="true" />{live ? t("Anteprima bozza", "Draft preview") : t("Anteprima", "Preview")}</a>
           {live && <a className="dt-btn" href={`/${isStd ? "s" : "i"}/${d.slug}`} target="_blank" rel="noopener"><Globe size={14} aria-hidden="true" />{t("Pagina pubblica", "Public page")}</a>}
           {!isStd && <a className="dt-btn" href={`/inviti/${d.id}/risposte`} target="_blank" rel="noopener"><ListChecks size={14} aria-hidden="true" />{t("Risposte", "Replies")}</a>}

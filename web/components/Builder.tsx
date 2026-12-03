@@ -26,7 +26,7 @@ import {
 } from "@inviteme/shared";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft, CalendarDays, CalendarHeart, ClipboardCheck, Copy, Eye, ExternalLink, LayoutList, Languages, Link2, Mail, Maximize2, Menu, Minimize2, Monitor, Palette, Music, Redo2, RotateCw, Smartphone, Sparkles, Undo2, Users, X } from "lucide-react";
+import { ArrowLeft, Boxes, CalendarDays, CalendarHeart, ClipboardCheck, Copy, Eye, ExternalLink, LayoutList, Languages, Link2, Mail, Maximize2, Menu, Minimize2, Monitor, Palette, Music, Redo2, RotateCw, Smartphone, Sparkles, Undo2, Users, X } from "lucide-react";
 import { Canvas } from "./builder/Canvas";
 import { Inspector } from "./builder/Inspector";
 import { AssistantPanel } from "./builder/AssistantPanel";
@@ -41,6 +41,10 @@ import { PublishDialog } from "@/components/PublishDialog";
 import { ThemeSwitcher } from "./builder/ThemeSwitcher";
 import { useNounSwap } from "@/lib/nounSwap";
 import { PublishProgress } from "./PublishProgress";
+import dynamic from "next/dynamic";
+
+// Strumenti dell'amministratore (file del template sostituiti per questo invito): caricati solo nel builder admin.
+const AdminAssets = dynamic(() => import("./builder/AdminAssets").then((m) => m.AdminAssets), { ssr: false });
 
 export type Manage = {
   id: string;
@@ -62,6 +66,7 @@ export type Manage = {
   themeChange?: { available: boolean; locked: string[] }; // cambio di template: una sola volta per invito
   assistantUnlimited?: boolean; // amministratore: BeSpoke AI illimitato
   adminEditing?: boolean; // aperto da un amministratore dalla console: l'invito è di un cliente
+  ownEnvelope?: boolean; // busta-video su misura caricata dall'amministratore (al posto di quella del template)
 };
 
 type MobileTab = "blocchi" | "anteprima" | "proprieta";
@@ -110,15 +115,16 @@ const DESK_W = 1280;
 const PHONE_W = 390;
 const PHONE_PAD = 9;
 
-export function Builder({ initial, lang = "it" }: { initial: Manage; lang?: Lang }) {
+// admin: builder dell'amministratore (/admin/builder/<id>), con gli strumenti in più e il ritorno alla console.
+export function Builder({ initial, lang = "it", admin = false }: { initial: Manage; lang?: Lang; admin?: boolean }) {
   return (
     <StockContext.Provider value={initial.id}>
-      <BuilderEditor initial={initial} lang={lang} />
+      <BuilderEditor initial={initial} lang={lang} admin={admin} />
     </StockContext.Provider>
   );
 }
 
-function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
+function BuilderEditor({ initial, lang, admin }: { initial: Manage; lang: Lang; admin: boolean }) {
   const L = ui(lang).builder;
   const catalog = initial.catalog;
   const history = useHistory<InviteConfig>(initial.config);
@@ -199,6 +205,10 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
   const [origin, setOrigin] = useState("");
   const [firstSave, setFirstSave] = useState(true);
   const [showCover, setShowCover] = useState(false);
+  // Builder admin: pannello dei file del template; a ogni sostituzione l'anteprima si ricarica da capo.
+  const [assetsOpen, setAssetsOpen] = useState(false);
+  const [assetsRev, setAssetsRev] = useState(0);
+  const [ownEnvelope, setOwnEnvelope] = useState(initial.ownEnvelope === true);
   // La busta si vede in anteprima quando è selezionata, oppure con l'interruttore «Mostra la busta».
   const hasCover = config.blocks.some((b) => b.type === "cover");
   const envelopeOn = hasCover && (showCover || selected !== null && config.blocks.some((b) => b.id === selected && b.type === "cover"));
@@ -282,6 +292,7 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
     setPreviewState("loading");
     const t = setTimeout(async () => {
       try {
+        if (assetsRev) lastRender.current = null;
         const res = await fetch(`/api/invitations/${initial.id}/preview?cover=${envelopeOn ? 1 : 0}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(config) });
         if (!alive) return;
         if (!res.ok) {
@@ -317,7 +328,7 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
       alive = false;
       clearTimeout(t);
     };
-  }, [config, initial.id, envelopeOn]);
+  }, [config, initial.id, envelopeOn, assetsRev]);
 
   // Lista e anteprima si scambiano l'evidenziazione: l'hover sull'una accende l'altra, e un click nell'anteprima seleziona il blocco.
   useEffect(() => {
@@ -583,12 +594,12 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
 
   return (
     <div className={`bl-app is-${device} is-tab-${mobileTab}${locked ? " is-published" : ""}`}>
-      {initial.adminEditing && (
+      {(admin || initial.adminEditing) && (
         <div className="bl-admin-bar" role="status">{lang === "en" ? "Admin mode: you are editing a customer's invitation. Changes are saved for them; publish only if they asked you to." : "Modalità admin: stai modificando l'invito di un cliente. Le modifiche si salvano per lui; pubblica solo se te l'ha chiesto."}</div>
       )}
       <header className="bl-top">
-        <a href="/account" className="back-link" aria-label={L.back}><ArrowLeft size={16} aria-hidden="true" /><span className="bl-back-text">{L.back}</span></a>
-        <h1 className="bl-title">{title}{initial.adminEditing && <span className="bl-admin-tag"> [ADMIN]</span>}</h1>
+        <a href={admin ? `/admin/inviti/${initial.id}` : "/account"} className="back-link" aria-label={admin ? (lang === "en" ? "Back to the console" : "Torna alla console") : L.back}><ArrowLeft size={16} aria-hidden="true" /><span className="bl-back-text">{admin ? "Console" : L.back}</span></a>
+        <h1 className="bl-title">{title}{(admin || initial.adminEditing) && <span className="bl-admin-tag"> [ADMIN]</span>}</h1>
         <button type="button" className="bl-burger" aria-expanded={topMenu} aria-label={lang === "en" ? (topMenu ? "Close menu" : "Open menu") : (topMenu ? "Chiudi il menu" : "Apri il menu")} onClick={() => setTopMenu((o) => !o)}>{topMenu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>
         <div className={`bl-top-tools${topMenu ? " is-menu-open" : ""}`}>
           {!locked && <>
@@ -601,6 +612,9 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
             <button type="button" aria-pressed={device === "mobile"} className="bl-icon" aria-label={L.phonePreview} data-label={L.phonePreview} onClick={() => setDevice("mobile")}><Smartphone size={17} /></button>
           </div>
           {locked && <span className="bl-published-badge"><span aria-hidden="true" />{lang === "en" ? "Published" : "Pubblicato"}</span>}
+          {admin && (
+            <button type="button" className="btn small bl-admin-assets" onClick={() => { setTopMenu(false); setAssetsOpen(true); }}><Boxes size={15} aria-hidden="true" /> {lang === "en" ? "Template files" : "File del template"}</button>
+          )}
           {!locked && themeChangeLeft && (
             <button type="button" className="btn outline small bl-theme-change" onClick={() => { setTopMenu(false); setThemeOpen(true); }}><Palette size={15} aria-hidden="true" /> {lang === "en" ? "Change template" : "Cambia template"}</button>
           )}
@@ -758,7 +772,7 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
             config={config}
             catalog={catalog}
             block={block}
-            videoEnvelope={!!theme?.envelope}
+            videoEnvelope={!!theme?.envelope || ownEnvelope}
             busy={busy}
             onSetProp={setProp}
             onSetEvent={setEvent}
@@ -778,6 +792,15 @@ function BuilderEditor({ initial, lang }: { initial: Manage; lang: Lang }) {
           <p className="hint bl-locked">{L.lockedNote}</p>
         )}
       </aside>
+      )}
+
+      {admin && assetsOpen && (
+        <AdminAssets
+          invitationId={initial.id}
+          lang={lang}
+          onClose={() => setAssetsOpen(false)}
+          onChanged={(info) => { setOwnEnvelope(info.ownEnvelope); setAssetsRev((n) => n + 1); }}
+        />
       )}
 
       {error && <p role="alert" className="form-error bl-error">{error}</p>}

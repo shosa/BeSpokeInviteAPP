@@ -297,6 +297,8 @@ ALTER TABLE invitations ADD COLUMN IF NOT EXISTS theme_changed_at timestamptz;
 -- cambia); published_translations = la versione pubblicata in ogni lingua in più, servita agli ospiti.
 ALTER TABLE invitations ADD COLUMN IF NOT EXISTS translation_memory jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE invitations ADD COLUMN IF NOT EXISTS published_translations jsonb NOT NULL DEFAULT '{}';
+-- File del template sostituiti dall'amministratore per questo invito (busta-video su misura, sfondi, grafiche).
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS asset_overrides jsonb NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS invitation_edits (
   id bigserial PRIMARY KEY,
   invitation_id uuid NOT NULL REFERENCES invitations(id) ON DELETE CASCADE,

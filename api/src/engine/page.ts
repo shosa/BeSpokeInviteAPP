@@ -44,7 +44,28 @@ export type PageInput = {
   builder?: boolean; // anteprima del builder: ogni blocco ha un contenitore con il suo id, per evidenziarlo e selezionarlo
   missing?: Set<string>; // validazione: segnaposto che non trovano un dato
   languages?: Locale[]; // lingue disponibili dell'invito pubblicato: con più di una compare il selettore in alto a destra
+  assets?: AssetOverrides; // file del template sostituiti per questo invito dall'amministratore
 };
+
+// Sostituzioni dei file del template per un solo invito, decise dall'amministratore (es. una busta-video su misura).
+// files: percorso del file nel template («assets/busta.mp4») → file caricato («/api/media/<nome>»).
+// envelope / envelopePoster: busta-video (e la sua immagine iniziale) anche per un template che ha la busta disegnata.
+export type AssetOverrides = { envelope?: string; envelopePoster?: string; files?: Record<string, string> };
+
+export const MEDIA_URL = /^\/api\/media\/[A-Za-z0-9._-]+$/;
+export const THEME_ASSET_KEY = /^assets\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+
+// Porta sui file caricati i riferimenti della pagina ai file del template sostituiti.
+function applyAssetFiles(html: string, base: string, files: Record<string, string> | undefined): string {
+  if (!files) return html;
+  let out = html;
+  for (const [key, url] of Object.entries(files)) {
+    if (!THEME_ASSET_KEY.test(key) || !MEDIA_URL.test(url)) continue;
+    const from = `${base}/${key.slice("assets/".length)}`.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+    out = out.replace(new RegExp(`${from}(?=["')\\s?#&,]|$)`, "g"), url);
+  }
+  return out;
+}
 
 const MONTHS = {
   it: ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
@@ -66,7 +87,16 @@ export function themeAssetsBase(themeId: string): string {
 
 export function renderInvitePage(input: PageInput): string {
   const { theme, config, slug, features, runtime } = input;
-  const m = theme.manifest;
+  const ov = input.assets;
+  // Busta-video su misura dell'invito: vale anche sui template con la busta disegnata. Mai sul Save the date.
+  // Con un filmato proprio, l'immagine iniziale del template non c'entra più: vale solo quella caricata.
+  const ownEnvelope = ov?.envelope && MEDIA_URL.test(ov.envelope) && theme.manifest.kind !== "savethedate" ? ov.envelope : null;
+  const ownPoster = ov?.envelopePoster && MEDIA_URL.test(ov.envelopePoster) ? ov.envelopePoster : null;
+  const m: ThemeManifest = ownEnvelope
+    ? { ...theme.manifest, envelope: { video: ownEnvelope, ...(ownPoster ? { poster: ownPoster } : {}) } }
+    : ownPoster && theme.manifest.envelope
+      ? { ...theme.manifest, envelope: { ...theme.manifest.envelope, poster: ownPoster } }
+      : theme.manifest;
   const base = themeAssetsBase(m.id);
   const partials = new Map([...blockPartials().partials, ...(theme.blocks ?? [])]);
 
@@ -173,7 +203,7 @@ export function renderInvitePage(input: PageInput): string {
   const payload = JSON.stringify({ slug, locale: config.locale, title, rsvp: globals.rsvp }).replace(/</g, "\\u003c");
   // Sfondo animato: scelto dal cliente, oppure quello proposto dallo stile. Il canvas sta dietro i contenuti (runtime.js lo anima).
 
-  return `<!doctype html>
+  return applyAssetFiles(`<!doctype html>
 <html lang="${config.locale}" data-theme="${escapeHtml(m.id)}" data-assets="${base}"${input.preview ? " data-preview" : ""}>
 <head>
 <meta charset="utf-8">
@@ -199,7 +229,7 @@ ${runtime}
 </script>
 ${input.builder ? `<script>\n${BUILDER_JS}\n</script>\n` : ""}</body>
 </html>
-`;
+`, base, ov?.files);
 }
 
 // Dati comuni a tutti i blocchi: evento, date, funzioni, domande di conferma, tema.

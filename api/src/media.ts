@@ -61,13 +61,17 @@ export function ensureMediaDirs() {
 }
 
 // Converte un file caricato e lo salva in MEDIA_DIR. Ritorna il nome del file e l'URL pubblico.
-export async function convertMedia(kind: MediaKind, input: Buffer, inputExt: string): Promise<{ name: string; url: string; bytes: number }> {
-  const limits = MEDIA_LIMITS[kind];
+// high: file del template sostituiti dall'amministratore (busta-video, sfondi): qualità più alta e limite più largo.
+export async function convertMedia(kind: MediaKind, input: Buffer, inputExt: string, opts: { high?: boolean } = {}): Promise<{ name: string; url: string; bytes: number }> {
+  const base = MEDIA_LIMITS[kind];
+  const limits = opts.high && kind === "video" ? { ...base, outputBytes: HIGH_VIDEO_OUTPUT_BYTES } : base;
   if (input.length > limits.inputBytes) throw new MediaError(`File troppo grande (massimo ${Math.round(limits.inputBytes / 1048576)} MB)`, 413);
-  return serial(() => run(kind, input, inputExt, limits));
+  return serial(() => run(kind, input, inputExt, limits, opts.high === true));
 }
 
-async function run(kind: MediaKind, input: Buffer, inputExt: string, limits: (typeof MEDIA_LIMITS)[MediaKind]) {
+const HIGH_VIDEO_OUTPUT_BYTES = 40 * 1024 * 1024;
+
+async function run(kind: MediaKind, input: Buffer, inputExt: string, limits: (typeof MEDIA_LIMITS)[MediaKind], high: boolean) {
   ensureMediaDirs();
   const id = randomUUID();
   const src = path.join(TMP_DIR, `${id}.${inputExt}`);
@@ -80,7 +84,7 @@ async function run(kind: MediaKind, input: Buffer, inputExt: string, limits: (ty
       const seconds = await probeDuration(src);
       if (seconds > limits.maxSeconds) throw new MediaError(`Durata troppo lunga (massimo ${limits.maxSeconds} secondi)`);
     }
-    await ffmpeg(args(kind, src, out));
+    await ffmpeg(args(kind, src, out, high));
     const bytes = fs.statSync(out).size;
     if (bytes > outLimit) {
       fs.rmSync(out, { force: true });
@@ -103,10 +107,11 @@ function keepsAlpha(kind: MediaKind, inputExt: string): boolean {
   return kind === "photo" && (inputExt === "png" || inputExt === "webp");
 }
 
-export function args(kind: MediaKind, src: string, out: string): string[] {
+export function args(kind: MediaKind, src: string, out: string, high = false): string[] {
   // Solo file locali: un file costruito ad arte (es. una playlist) non fa aprire a ffmpeg indirizzi di rete.
   const base = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-threads", "2", "-protocol_whitelist", "file,pipe", "-i", src];
   if (kind === "video") {
+    if (high) return [...base, "-an", "-vf", "scale='min(1440,iw)':-2", "-c:v", "libx264", "-preset", "slower", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out];
     return [...base, "-an", "-vf", "scale='min(1080,iw)':-2", "-c:v", "libx264", "-preset", "slower", "-crf", "29", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out];
   }
   if (kind === "audio") return [...base, "-vn", "-c:a", "libmp3lame", "-b:a", "128k", out];

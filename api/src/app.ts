@@ -73,6 +73,7 @@ import { isInviteTier } from "@inviteme/shared";
 import { sanitizeDocs } from "./planner";
 import { registerPlannerRoutes } from "./plannerRoutes";
 import { registerAlbumRoutes } from "./albums";
+import { assetsFor, registerInvitationAssets } from "./invitationAssets";
 import { isStudio, registerProRoutes } from "./pro";
 import { changedSections, recordPublish, recordSave } from "./editActivity";
 import { errorToEnglish } from "./errorsEn";
@@ -112,10 +113,11 @@ const isMediaKind = (v: string): v is MediaKind => v === "photo" || v === "video
 const NO_SCROLLBAR = "<style>html,body{scrollbar-width:none;-ms-overflow-style:none}::-webkit-scrollbar{display:none}</style>";
 const quietScroll = (html: string) => (html.includes("</head>") ? html.replace("</head>", `${NO_SCROLLBAR}</head>`) : NO_SCROLLBAR + html);
 
-function renderFor(c: Catalog, slug: string, config: InviteConfig, preview = false, builder = false, languages?: Locale[]): string | null {
+// overrides: i file del template sostituiti per questo invito dall'amministratore (colonna asset_overrides).
+function renderFor(c: Catalog, slug: string, config: InviteConfig, preview = false, builder = false, languages?: Locale[], overrides?: unknown): string | null {
   const theme = themes().find((t) => t.manifest.id === config.themeId);
   if (!theme) return null;
-  return renderInvitePage({ theme, config, slug, features: activeFeatures(c, config.model, config.addons), runtime: RUNTIME, preview, builder, languages });
+  return renderInvitePage({ theme, config, slug, features: activeFeatures(c, config.model, config.addons), runtime: RUNTIME, preview, builder, languages, assets: assetsFor(overrides, config.themeId) });
 }
 
 // Toglie da una mappa di limiti le voci più vecchie della finestra (at: istante della prima richiesta o dell'ultima).
@@ -396,6 +398,7 @@ export async function buildApp() {
       id: inv.id,
       // Aperto da un amministratore che non è il proprietario: il builder lo dice in alto.
       adminEditing: inv.user_id !== user.id && user.role === "admin",
+      ownEnvelope: typeof inv.asset_overrides?.envelope === "string",
       plannerId: (linked.rows[0]?.id as string | undefined) ?? null,
       slug: inv.slug,
       status: inv.status,
@@ -830,7 +833,7 @@ export async function buildApp() {
       .find((x) => languages.includes(x as Locale));
     const lang: Locale = isLocale(asked) && languages.includes(asked) ? asked : ((fromBrowser as Locale | undefined) ?? primary.locale);
     const shown = lang === primary.locale ? primary : translations[lang]!;
-    const html = renderFor(c, inv.slug, shown, false, false, languages);
+    const html = renderFor(c, inv.slug, shown, false, false, languages, inv.asset_overrides);
     if (!html) return reply.code(410).type("text/html; charset=utf-8").send(NOT_FOUND_PAGE);
     await pool.query("UPDATE invitations SET views = views + 1 WHERE id = $1", [inv.id]);
     await track("invitation_viewed", inv.id);
@@ -988,7 +991,7 @@ export async function buildApp() {
     // ?readonly=1: la pagina come la vedono gli ospiti (si scorre normalmente, niente evidenziazione né selezione dei
     // blocchi). Serve all'anteprima del cambio di template.
     const readonly = (req.query as { readonly?: string }).readonly === "1";
-    const html = renderFor(c, inv.slug, config, !showCover, !readonly);
+    const html = renderFor(c, inv.slug, config, !showCover, !readonly, undefined, inv.asset_overrides);
     if (!html) return reply.code(400).send({ error: "Tema non disponibile" });
     // anteprima del builder: senza barra di scorrimento
     return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store").send(quietScroll(html));
@@ -1836,13 +1839,13 @@ export async function buildApp() {
     const key = String(req.params.id).slice(0, 80);
     // Un UUID si cerca solo come id (così uno slug scelto a forma di UUID non copre un altro invito), il resto come slug.
     const { rows } = UUID.test(key)
-      ? await pool.query("SELECT slug, edit_count, config, published_config FROM invitations WHERE id = $1", [key])
-      : await pool.query("SELECT slug, edit_count, config, published_config FROM invitations WHERE slug = $1", [key]);
+      ? await pool.query("SELECT slug, edit_count, config, published_config, asset_overrides FROM invitations WHERE id = $1", [key])
+      : await pool.query("SELECT slug, edit_count, config, published_config, asset_overrides FROM invitations WHERE slug = $1", [key]);
     const inv = rows[0];
     if (!inv) return reply.code(404).type("text/plain; charset=utf-8").send("Invito non trovato");
     const published = req.query.v === "published" && inv.edit_count >= 1;
     const c = await loadFullCatalog();
-    const html = renderFor(c, inv.slug, (published ? inv.published_config : inv.config) as InviteConfig);
+    const html = renderFor(c, inv.slug, (published ? inv.published_config : inv.config) as InviteConfig, false, false, undefined, inv.asset_overrides);
     if (!html) return reply.code(410).type("text/plain; charset=utf-8").send("Il tema dell'invito non esiste più");
     const label = published ? "Anteprima amministratore · versione pubblicata" : inv.edit_count >= 1 ? "Anteprima amministratore · bozza attuale (non ancora pubblicata)" : "Anteprima amministratore · invito mai pubblicato";
     const banner = `<div style="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483647;padding:8px 16px;border-radius:999px;background:#2a2119;color:#fff;font:500 13px/1.3 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis">${escapeHtml(label)}</div>`;
@@ -2020,6 +2023,7 @@ export async function buildApp() {
   });
 
   registerAdminInvitations(app, requireAdmin);
+  registerInvitationAssets(app, requireAdmin);
   registerAdminConsole(app, {
     requireAdmin,
     enabledThemeIds: async () => (await loadCatalog()).themes.map((t) => ({ id: t.manifest.id, name: t.manifest.name, enabled: t.enabled })),

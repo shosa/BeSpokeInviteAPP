@@ -13,6 +13,8 @@ export default async function Editor({ params }: { params: Promise<{ id: string 
   if (!isUuid(id)) notFound();
   try {
     const manage = await apiServer<Manage>(`/api/invitations/${id}/manage`);
+    // L'invito di un cliente aperto da un amministratore va nel builder admin, con i suoi strumenti.
+    if (manage.adminEditing) redirect(`/admin/builder/${id}`);
     if (manage.status !== "paid") redirect("/account");
     const setupDone = Boolean((manage as { planner?: { setupDone?: boolean } }).planner?.setupDone);
     return (

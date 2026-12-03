@@ -1,0 +1,43 @@
+/* Builder admin: pannello laterale dei file del template sostituiti per l'invito. */
+.aa-scrim { position: fixed; inset: 0; z-index: 2000; display: flex; justify-content: flex-end; background: rgba(28, 20, 14, 0.32); animation: aaFade 0.18s ease both; }
+.aa { width: min(520px, 100%); height: 100%; overflow-y: auto; padding: 22px 22px 40px; background: #fbf9f6; box-shadow: -24px 0 60px -30px rgba(40, 25, 10, 0.5); display: flex; flex-direction: column; gap: 16px; animation: aaSlide 0.26s cubic-bezier(0.23, 1, 0.32, 1) both; color: #2a2119; font-size: 14px; }
+.aa-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.aa-kicker { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #c0262d; font-weight: 600; }
+.aa h2 { margin: 0; font-family: var(--font-display), Georgia, serif; font-weight: 400; font-size: 1.6rem; }
+.aa-x { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: #efe9e1; color: #2a2119; cursor: pointer; flex: none; }
+.aa-x:hover:not(:disabled) { background: #e5ddd2; }
+.aa-lede { margin: 0; color: #6b5b49; line-height: 1.5; }
+.aa-sec { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px #ece4d9; }
+.aa h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+.aa-count { padding: 1px 8px; border-radius: 99px; background: #f1ebe3; color: #6b5b49; font-size: 12px; font-weight: 500; }
+.aa-hint { margin: 0; color: #7a6a58; font-size: 13px; line-height: 1.45; }
+.aa-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.aa-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px; border-radius: 12px; background: #fbf9f6; box-shadow: inset 0 0 0 1px #efe7dc; }
+.aa-row.is-own { background: #fdf4f4; box-shadow: inset 0 0 0 1px #ecc9cb; }
+.aa-row.is-sub { margin-left: 18px; }
+.aa-row.is-covered { opacity: 0.55; }
+.aa-thumb { grid-row: span 2; display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border-radius: 10px; background: repeating-conic-gradient(#f1ebe3 0 25%, #fff 0 50%) 0 0 / 12px 12px; color: #a3927f; }
+.aa-thumb.is-empty { background: #f1ebe3; }
+/* Video: l'icona sta sotto il filmato e si vede solo finché (o se) il filmato non parte. */
+.aa-thumb.is-video { position: relative; background: #2a2119; color: #cbb9a3; }
+.aa-thumb.is-video video { position: absolute; inset: 0; }
+.aa-thumb img, .aa-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.aa-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aa-meta b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; }
+.aa-meta small { color: #7a6a58; font-size: 12.5px; }
+.aa-file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aa-note { color: #9a8a78; }
+.aa-badge { padding: 1px 7px; border-radius: 6px; background: #c0262d; color: #fff; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.aa-acts { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aa-acts .btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; display: inline-flex; align-items: center; }
+.aa-ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #6b5b49; box-shadow: inset 0 0 0 1px #e3d9cc; background: #fff; }
+.aa-ico:hover { color: #2a2119; }
+.aa-loading { display: flex; align-items: center; gap: 8px; margin: 0; color: #7a6a58; }
+.aa-err { margin: 0; color: #a3301a; }
+.aa-parked { padding: 0 4px; }
+.aa-spin { animation: aaSpin 0.9s linear infinite; }
+@keyframes aaSpin { to { transform: rotate(360deg); } }
+@keyframes aaFade { from { opacity: 0; } }
+@keyframes aaSlide { from { transform: translateX(24px); opacity: 0; } }
+@media (max-width: 520px) { .aa { padding: 18px 16px 32px; } .aa-row.is-sub { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .aa-scrim, .aa, .aa-spin { animation: none; } }

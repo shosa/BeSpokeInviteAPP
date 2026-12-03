@@ -861,3 +861,6 @@ button.bl-crumb:hover { color: var(--brass); }
 /* Builder aperto da un amministratore (console → Modifica nel builder). */
 .bl-app .bl-admin-bar { grid-column: 1 / -1; padding: 8px 16px; background: #5a1b23; color: #fff; font-size: 13px; text-align: center; }
 .bl-app .bl-admin-tag { color: #c0262d; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+/* Builder admin: pulsante dei file del template */
+.bl-app .bl-admin-assets { background: #5a1b23; color: #fff; border-color: #5a1b23; gap: 6px; }
+.bl-app .bl-admin-assets:hover:not(:disabled) { background: #3e1218; }
