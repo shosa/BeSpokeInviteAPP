@@ -1059,12 +1059,12 @@ span.adm-pill.is-live { align-items: center; padding-left: 9px; }
 .dt-albums tbody tr { cursor: pointer; }
 
 /* ═════════ Restyling 2026-12 (proposta «Console Bespoke Invite — restyling»): strumento professionale, Inter,
-   toni neutri caldi e il bordeaux del marchio come unico accento. I gettoni ridefiniti qui valgono per tutte le
+   toni neutri caldi e l'ottone dell'area clienti come unico accento. I gettoni ridefiniti qui valgono per tutte le
    sezioni della console, così le pagine già esistenti seguono lo stesso stile. ═════════ */
 .ac {
   --paper: #fafaf9; --paper-light: #ffffff; --paper-deep: #f5f5f4; --ink: #1c1917; --ink-soft: #78716c;
-  --line: #e7e5e4; --line-soft: #f0efed; --brass: #5a1b23; --brass-light: #a8a29e; --accent: #5a1b23; --accent-soft: #f5eef0;
-  --iv-shadow: none; --iv-grad-gold: #5a1b23; --danger: #b42318;
+  --line: #e7e5e4; --line-soft: #f0efed; --brass: #8a6427; --brass-light: #a8a29e; --accent: #8a6427; --accent-soft: #f7f1e7;
+  --iv-shadow: none; --iv-grad-gold: #8a6427; --danger: #b42318;
   --font-ui: var(--font-inter), "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: var(--font-ui); --font-text: var(--font-ui);
   font-family: var(--font-ui); font-size: 13px; color: var(--ink); background: #f6f5f3;
@@ -1073,7 +1073,7 @@ span.adm-pill.is-live { align-items: center; padding-left: 9px; }
 body:has(> * .ac), body:has(.ac) { background: #f6f5f3; }
 .ac h1, .ac h2, .ac h3 { font-family: var(--font-ui); letter-spacing: -0.01em; }
 .ac a { color: var(--accent); }
-.ac ::selection { background: #ead7db; }
+.ac ::selection { background: #f0e2c6; }
 
 /* Barra laterale */
 .ac-side { width: auto; padding: 16px 12px; gap: 16px; background: #fff; border-right: 1px solid var(--line); }
@@ -1120,9 +1120,9 @@ body:has(> * .ac), body:has(.ac) { background: #f6f5f3; }
 .ac .dt-h { font: 600 11.5px/1.2 var(--font-ui); letter-spacing: 0.06em; color: var(--ink-soft); }
 .ac .dt-btn { height: 32px; border-radius: 8px; font-size: 13px; padding: 0 12px; }
 .ac .dt-btn.is-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.ac .dt-btn.is-primary:hover { background: #3e1218; }
+.ac .dt-btn.is-primary:hover { background: #6f4f1d; }
 .ac .dt-select, .ac .dt-search { height: 32px; border-radius: 8px; }
-.ac .dt-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(90, 27, 35, 0.12); }
+.ac .dt-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138, 100, 39, 0.12); }
 .ac .dt-chips button { height: 30px; border-radius: 8px; font-size: 12.5px; }
 .ac .dt-chips button.is-on { background: var(--ink); border-color: var(--ink); }
 .ac .dt-table { font-size: 13px; }
@@ -1143,7 +1143,7 @@ body:has(> * .ac), body:has(.ac) { background: #f6f5f3; }
 .ac .btn { border-radius: 8px; min-height: 34px; font-family: var(--font-ui); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; box-shadow: none; }
 .ac .btn::before, .ac .btn::after { display: none; }
 .ac .btn.solid { background: var(--accent); color: #fff; border-color: var(--accent); }
-.ac .btn.solid:hover:not(:disabled) { background: #3e1218; color: #fff; transform: none; box-shadow: none; }
+.ac .btn.solid:hover:not(:disabled) { background: #6f4f1d; color: #fff; transform: none; box-shadow: none; }
 .ac .btn.outline, .ac .btn.ghost { background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
 .ac .btn.small { min-height: 30px; font-size: 12.5px; }
 .ac input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), .ac select, .ac textarea { font-family: var(--font-ui); }
@@ -1173,7 +1173,7 @@ body:has(> * .ac), body:has(.ac) { background: #f6f5f3; }
 .ev-filter:hover { border-color: #a8a29e; color: var(--ink); }
 .ev-filter.is-on { border-style: solid; border-color: var(--ink); color: var(--ink); background: #fafaf9; }
 .ev-filter select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.ev-filter:focus-within { box-shadow: 0 0 0 3px rgba(90, 27, 35, 0.12); }
+.ev-filter:focus-within { box-shadow: 0 0 0 3px rgba(138, 100, 39, 0.12); }
 .ev-clear { border: 0; background: none; padding: 0 4px; font: inherit; color: var(--accent); cursor: pointer; }
 .ev-sort { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); }
 .ev-countbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #fafaf9; color: var(--ink-soft); font-size: 12.5px; }
@@ -1283,7 +1283,7 @@ body:has(> * .ac), body:has(.ac) { background: #f6f5f3; }
 .crm dd { margin: 0; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .crm-in { flex: 1; min-width: 0; height: 30px; padding: 0 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 7px; background: transparent; font: inherit; color: var(--ink); }
 .crm-in:hover { border-color: var(--line); background: #fff; }
-.crm-in:focus { outline: 0; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(90, 27, 35, 0.12); }
+.crm-in:focus { outline: 0; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(138, 100, 39, 0.12); }
 .crm-in::placeholder { color: #a8a29e; }
 textarea.crm-in { height: auto; min-height: 76px; padding: 8px; margin: 0; border-color: var(--line); background: #fafaf9; resize: vertical; line-height: 1.5; }
 .crm-notes { grid-template-columns: minmax(0, 1fr) !important; }
@@ -1293,7 +1293,7 @@ textarea.crm-in { height: auto; min-height: 76px; padding: 8px; margin: 0; borde
 .crm-tag { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 4px 0 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; }
 .crm-tag.is-code { padding: 0 8px; background: #f5f5f4; color: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
 .crm-tag button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; }
-.crm-tag button:hover { background: rgba(90, 27, 35, 0.12); }
+.crm-tag button:hover { background: rgba(138, 100, 39, 0.12); }
 .crm-add { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 6px; border: 1px dashed #d6d3d1; border-radius: 6px; color: var(--ink-soft); }
 .crm-add input { width: 84px; border: 0; outline: 0; background: none; font: inherit; font-size: 12px; color: var(--ink); }
 .crm-add:focus-within { border-color: var(--accent); border-style: solid; }

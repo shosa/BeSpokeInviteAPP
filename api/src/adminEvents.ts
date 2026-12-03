@@ -238,7 +238,7 @@ function buildPdf(list: CrmEvent[], title: string): Promise<Buffer> {
     doc.on("data", (c: Buffer) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
-    const INK = "#1c1917", SOFT = "#78716c", LINE = "#e7e5e4", ACCENT = "#5a1b23";
+    const INK = "#1c1917", SOFT = "#78716c", LINE = "#e7e5e4", ACCENT = "#8a6427";
     const cols = [
       { h: "Evento", w: 128 }, { h: "Data", w: 58 }, { h: "Cliente", w: 120 }, { h: "Telefono", w: 76 },
       { h: "Prodotti", w: 118 }, { h: "Fase", w: 92 }, { h: "Provenienza", w: 70 }, { h: "Etichette", w: 0 }, { h: "Speso", w: 56 },
