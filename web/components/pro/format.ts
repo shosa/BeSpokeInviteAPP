@@ -6,6 +6,7 @@ export const EVENT_LABEL: Record<string, { it: string; en: string }> = {
   baby: { it: "Baby shower", en: "Baby shower" },
   corporate: { it: "Evento aziendale", en: "Corporate event" },
   graduation: { it: "Laurea", en: "Graduation" },
+  baptism: { it: "Battesimo", en: "Christening" },
   other: { it: "Altro", en: "Other" },
 };
 

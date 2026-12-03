@@ -8,7 +8,7 @@ import type { ThemeManifest } from "./engine/manifest";
 export type { AddonKey } from "./addons";
 export type ModelId = string;
 // other: qualunque altro evento (anniversario, battesimo, festa…): nessuna scelta obbligata.
-export type EventType = "wedding" | "birthday" | "baby" | "corporate" | "graduation" | "other";
+export type EventType = "wedding" | "birthday" | "baby" | "baptism" | "corporate" | "graduation" | "other";
 
 export type ModelDef = {
   id: ModelId;
@@ -30,15 +30,30 @@ export type AddonDef = { key: AddonKey; label: string; description: string; cent
 // premium: template riservato all'invito completo; con l'invito base si vede, ma con il lucchetto.
 // Categoria dei template (Matrimoni, Compleanni…): creata e ordinata dalla console, con un'icona della libreria
 // (shared/src/plannerIcons.ts). Un template può stare in più categorie.
-export type TemplateCategory = { id: string; name: string; nameEn: string; icon: string };
+export type TemplateCategory = { id: string; name: string; nameEn: string; icon: string; eventType?: EventType };
 export const DEFAULT_TEMPLATE_CATEGORIES: TemplateCategory[] = [
-  { id: "matrimoni", name: "Matrimoni", nameEn: "Weddings", icon: "gem" },
-  { id: "compleanni", name: "Compleanni", nameEn: "Birthdays", icon: "cake" },
-  { id: "feste", name: "Feste", nameEn: "Parties", icon: "party-popper" },
-  { id: "battesimi", name: "Battesimi e nascite", nameEn: "Christenings and births", icon: "baby" },
-  { id: "lauree", name: "Lauree", nameEn: "Graduations", icon: "graduation-cap" },
-  { id: "aziendali", name: "Eventi aziendali", nameEn: "Corporate events", icon: "briefcase" },
+  { id: "matrimoni", name: "Matrimoni", nameEn: "Weddings", icon: "gem", eventType: "wedding" },
+  { id: "compleanni", name: "Compleanni", nameEn: "Birthdays", icon: "cake", eventType: "birthday" },
+  { id: "feste", name: "Feste", nameEn: "Parties", icon: "party-popper", eventType: "other" },
+  { id: "battesimi", name: "Battesimi e nascite", nameEn: "Christenings and births", icon: "baby", eventType: "baptism" },
+  { id: "lauree", name: "Lauree", nameEn: "Graduations", icon: "graduation-cap", eventType: "graduation" },
+  { id: "aziendali", name: "Eventi aziendali", nameEn: "Corporate events", icon: "briefcase", eventType: "corporate" },
 ];
+
+// Tipo di evento degli esempi di una categoria (nomi, frasi, programma delle anteprime): quello scelto in console;
+// per le categorie salvate prima che esistesse la scelta, ricavato dal nome.
+export function categoryEventType(c: Pick<TemplateCategory, "id" | "name" | "eventType">): EventType | undefined {
+  if (c.eventType && EVENT_TYPES.some((e) => e.id === c.eventType)) return c.eventType;
+  const s = `${c.id} ${c.name}`.toLowerCase();
+  if (/matrimon|nozze|spos|wedding/.test(s)) return "wedding";
+  if (/battes|comunion|cresim|christen|baptis/.test(s)) return "baptism";
+  if (/baby|nascit|shower/.test(s)) return "baby";
+  if (/complean|birthday/.test(s)) return "birthday";
+  if (/laure|graduat/.test(s)) return "graduation";
+  if (/aziend|corporate|gala/.test(s)) return "corporate";
+  if (/fest|part/.test(s)) return "other";
+  return undefined;
+}
 
 export type ThemeEntry = { enabled: boolean; premium: boolean; categories: string[]; manifest: ThemeManifest };
 
@@ -74,6 +89,7 @@ export const EVENT_TYPES: { id: EventType; label: string; labelEn: string; sampl
   { id: "wedding", label: "Matrimonio", labelEn: "Wedding", sampleTitle: "Sara & Luca" },
   { id: "birthday", label: "Compleanno", labelEn: "Birthday", sampleTitle: "I 40 di Marco" },
   { id: "baby", label: "Baby shower", labelEn: "Baby shower", sampleTitle: "Aspettiamo Bea" },
+  { id: "baptism", label: "Battesimo", labelEn: "Christening", sampleTitle: "Il battesimo di Leonardo" },
   { id: "corporate", label: "Evento aziendale", labelEn: "Corporate event", sampleTitle: "Cena di Gala 2027" },
   { id: "graduation", label: "Laurea", labelEn: "Graduation", sampleTitle: "Laurea di Giulia" },
   { id: "other", label: "Altro", labelEn: "Other", sampleTitle: "La nostra festa" },
@@ -95,6 +111,10 @@ const EVENT_PHRASES: Record<EventType, { it: EventPhrases; en: EventPhrases }> =
   baby: {
     it: { of: "del baby shower", your: "Il baby shower", names: "Nome o titolo della festa", namesHint: "Aspettiamo Bea", after: "Che festa!" },
     en: { of: "baby shower", your: "The baby shower", names: "Name or party title", namesHint: "Waiting for Bea", after: "What a party!" },
+  },
+  baptism: {
+    it: { of: "del battesimo", your: "Il battesimo", names: "Nome del bambino o titolo", namesHint: "Il battesimo di Leonardo", after: "Che bella festa!" },
+    en: { of: "christening", your: "The christening", names: "Child's name or title", namesHint: "Leonardo's christening", after: "What a lovely day!" },
   },
   corporate: {
     it: { of: "dell'evento", your: "Il vostro evento", names: "Nome dell'evento", namesHint: "Cena di Gala 2027", after: "Fatto!" },

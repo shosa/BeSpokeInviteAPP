@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { Catalog, TemplateCategory } from "@inviteme/shared";
+import { EVENT_TYPES, categoryEventType, type Catalog, type EventType, type TemplateCategory } from "@inviteme/shared";
 import { LibraryIcon, PlannerIconPicker } from "./planner/PlannerIcon";
 import { Fold } from "./admin/Fold";
 import { Switch } from "./ui/Switch";
@@ -242,7 +242,7 @@ function CategoryManager({ categories, counts, onSaved }: { categories: Template
         <button type="button" className="demo-close" aria-label={t("Chiudi", "Close")} onClick={closeEditor}>×</button>
       </div>
       <div className="tpl-catman-acts">
-          <button type="button" className="btn outline small" onClick={() => { const key = `new-${Date.now()}`; setRows((l) => [...l, { key, id: "", name: "", nameEn: "", icon: "sparkles" }]); setIconFor(key); }}>{t("Aggiungi categoria", "Add category")}</button>
+          <button type="button" className="btn outline small" onClick={() => { const key = `new-${Date.now()}`; setRows((l) => [...l, { key, id: "", name: "", nameEn: "", icon: "sparkles" } as Draft]); setIconFor(key); }}>{t("Aggiungi categoria", "Add category")}</button>
           <button type="button" className="btn solid small" disabled={!dirty || busy} onClick={save}>{busy ? t("Salvo…", "Saving…") : t("Salva categorie", "Save categories")}</button>
         </div>
       <ul className="tpl-catman-list">
@@ -259,6 +259,13 @@ function CategoryManager({ categories, counts, onSaved }: { categories: Template
               </div>
               <button type="button" className="link tpl-catman-del" onClick={() => { if (!r.id || window.confirm(t(`Eliminare la categoria «${r.name}»? I template restano, perdono solo questa categoria.`, `Delete the category «${r.nameEn || r.name}»? Templates stay, they only lose this category.`))) setRows((l) => l.filter((x) => x.key !== r.key)); }}>{t("Elimina", "Delete")}</button>
             </div>
+            <label className="tpl-catman-kind">
+              <span>{t("Esempi nelle anteprime come", "Previews show examples of a")}</span>
+              <select value={r.eventType ?? ""} onChange={(e) => set(r.key, { eventType: (e.target.value || undefined) as EventType | undefined })}>
+                <option value="">{(() => { const g = categoryEventType({ id: r.id, name: r.name }); const x = EVENT_TYPES.find((e) => e.id === g); return x ? t(`Automatico: ${x.label}`, `Automatic: ${x.labelEn}`) : t("Automatico: matrimonio", "Automatic: wedding"); })()}</option>
+                {EVENT_TYPES.map((x) => <option key={x.id} value={x.id}>{lang === "en" ? x.labelEn : x.label}</option>)}
+              </select>
+            </label>
             {iconFor === r.key && <PlannerIconPicker value={r.icon} lang={lang === "en" ? "en" : "it"} label={t("Icona della categoria", "Category icon")} onChange={(icon) => set(r.key, { icon })} />}
           </li>
         ))}

@@ -34,6 +34,10 @@ const KIND: Record<Kind, Record<Lang, { titles: (a: string, b: string, n: number
     it: { titles: (a) => [`Aspettiamo ${a}`, `Benvenuto ${a}`], hosts: ["Con amore, mamma e papà", "Con gioia, la famiglia"], messages: ["Stiamo per accogliere il nostro piccolo: venite a festeggiare con noi.", "Una festa per dare il benvenuto al nostro bambino."], program: ["Arrivi", "Brindisi", "Giochi", "Torta"], dress: ["Casual", "Colori pastello"], signature: (a) => `Mamma e papà` },
     en: { titles: (a) => [`Welcome, ${a}`, `Waiting for ${a}`], hosts: ["With love, mum and dad", "With joy, the family"], messages: ["We are about to welcome our little one: come and celebrate with us.", "A party to welcome our baby into the world."], program: ["Arrivals", "Toast", "Games", "Cake"], dress: ["Casual", "Pastel colours"], signature: () => "Mum & Dad" },
   },
+  baptism: {
+    it: { titles: (a) => [`Il battesimo di ${a}`, `Battesimo di ${a}`, `${a} riceve il battesimo`], hosts: ["Con gioia, mamma e papà", "Insieme ai padrini e alle nostre famiglie"], messages: ["Siamo felici di invitarvi al battesimo del nostro piccolo: festeggiate con noi questo giorno speciale.", "Un giorno di luce e di festa: vi aspettiamo in chiesa e poi tutti insieme a tavola."], program: ["Cerimonia in chiesa", "Foto", "Pranzo", "Taglio della torta"], dress: ["Elegante", "Colori chiari"], signature: () => "Mamma e papà" },
+    en: { titles: (a) => [`${a}'s christening`, `The christening of ${a}`, `Welcoming ${a}`], hosts: ["With joy, mum and dad", "Together with the godparents and our families"], messages: ["We are delighted to invite you to our little one's christening: celebrate this special day with us.", "A day of light and celebration: join us at church and then all together for lunch."], program: ["Church ceremony", "Photos", "Lunch", "Cake cutting"], dress: ["Formal", "Light colours"], signature: () => "Mum & Dad" },
+  },
   corporate: {
     it: { titles: (_a, _b, n) => [`Cena di gala ${n}`, `Premiazioni ${n}`, `Kick-off team ${n}`], hosts: ["Con il patrocinio dell'azienda", "Ti aspettiamo"], messages: ["Vi invitiamo alla nostra serata di gala: una cena per celebrare l'anno.", "Una serata per condividere i risultati e festeggiare il team."], program: ["Accoglienza", "Intervento", "Cena", "Premiazioni"], dress: ["Black tie", "Business"], signature: () => "Ufficio eventi" },
     en: { titles: (_a, _b, n) => [`Gala dinner ${n}`, `Awards night ${n}`, `Team kick-off ${n}`], hosts: ["Under the patronage of the company", "We look forward to seeing you"], messages: ["You are invited to our gala evening: a dinner to celebrate the year.", "An evening to share our results and celebrate the team."], program: ["Welcome", "Keynote", "Dinner", "Awards"], dress: ["Black tie", "Business"], signature: () => "Events team" },
@@ -52,9 +56,21 @@ const KIND: Record<Kind, Record<Lang, { titles: (a: string, b: string, n: number
   },
 };
 
+// Tipi di evento dei template secondo le categorie della console (Matrimoni → matrimonio, Battesimi → battesimo…).
+// Li aggiorna il catalogo ogni volta che si carica; un template senza categorie usa l'elenco interno (di base matrimonio).
+let consoleKinds: Record<string, EventType[]> = {};
+export function setThemeEventTypes(map: Record<string, EventType[]>): void {
+  consoleKinds = map;
+}
+export function themeEventTypes(themeId: string): Kind[] {
+  const fromConsole = consoleKinds[themeId];
+  if (fromConsole?.length) return fromConsole;
+  return themeCategories(themeId).map((c) => (c === "baby" && /battes|comunion/.test(themeId) ? "baptism" : c));
+}
+
 export function sampleSample(themeId: string, lang: Lang, rnd: Rnd): Sample {
   // Il tipo di festa segue le categorie del template: un template di laurea non mostra un matrimonio.
-  const eventType: Kind = pick(themeCategories(themeId), rnd);
+  const eventType: Kind = pick(themeEventTypes(themeId), rnd);
   const k = KIND[eventType][lang];
   // Una coppia è sempre un nome femminile con uno maschile, in ordine casuale.
   const fem = pick(NAMES[lang].f, rnd);

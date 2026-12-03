@@ -1,6 +1,7 @@
-import { ADDON_KEYS, DEFAULT_CATALOG, DEFAULT_TEMPLATE_CATEGORIES, MODEL_ID, type Catalog, type ModelDef, type AddonDef, type MusicTrack, type TemplateCategory, type ThemeEntry } from "@inviteme/shared";
+import { ADDON_KEYS, categoryEventType, type EventType, DEFAULT_CATALOG, DEFAULT_TEMPLATE_CATEGORIES, MODEL_ID, type Catalog, type ModelDef, type AddonDef, type MusicTrack, type TemplateCategory, type ThemeEntry } from "@inviteme/shared";
 import { pool } from "./db";
 import { loadThemes, type LoadedTheme } from "./engine/themes";
+import { setThemeEventTypes } from "./engine/samples";
 
 // Il catalogo effettivo = default del codice + modifiche salvate dalla console admin (tabella settings).
 // I temi non stanno nel database: sono cartelle in themes/. Dal database si legge solo quali sono attivi.
@@ -62,6 +63,9 @@ async function readFull(): Promise<Catalog> {
     music: t.map((r) => ({ id: r.id, title: r.title, artist: r.artist, url: r.url, license: r.license, enabled: r.enabled })) as MusicTrack[],
   };
   cache = { at: Date.now(), full };
+  // Esempi delle anteprime: ogni template prende i tipi di evento delle sue categorie.
+  const kindOf = new Map(full.categories.map((c) => [c.id, categoryEventType(c)]));
+  setThemeEventTypes(Object.fromEntries(full.themes.map((t) => [t.manifest.id, [...new Set(t.categories.map((c) => kindOf.get(c)).filter((k): k is EventType => Boolean(k)))]])));
   return full;
 }
 
@@ -95,6 +99,8 @@ export async function saveCatalog(input: StoredCatalog): Promise<void> {
     [JSON.stringify(next)],
   );
   invalidateCatalog();
+  // Ricarica subito: le anteprime usano già le categorie nuove per gli esempi.
+  await readFull();
 }
 
 // Versione completa, per la console: include anche gli elementi disabilitati.

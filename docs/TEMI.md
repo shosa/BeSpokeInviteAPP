@@ -82,6 +82,20 @@ Per ogni tipo di blocco puoi indicare i valori dell'esempio. Le chiavi devono es
 
 La demo cambia lingua con il selettore del sito (`?lang=it` o `?lang=en`). I nomi, i luoghi, le date, le frasi del messaggio, il programma e il dress code arrivano dal generatore (`api/src/engine/samples.ts`), che ha entrambe le lingue: non serve scriverli.
 
+Il generatore ha un repertorio per ogni tipo di evento, e la demo usa quello delle **categorie** del template in console (vedi «Esportare lo stile per la console»):
+
+| Tipo (`eventType`) | Nome | Esempio di titolo | Programma d'esempio |
+|---|---|---|---|
+| `wedding` | Matrimonio | «Giulia & Luca» | Cerimonia, Aperitivo, Cena, Festa |
+| `birthday` | Compleanno | «I 40 di Marco» | Arrivi, Aperitivo, Torta, Musica |
+| `baby` | Baby shower | «Aspettiamo Bea» | Arrivi, Brindisi, Giochi, Torta |
+| `baptism` | Battesimo | «Il battesimo di Leonardo» | Cerimonia in chiesa, Foto, Pranzo, Taglio della torta |
+| `corporate` | Evento aziendale | «Cena di gala 2027» | Accoglienza, Intervento, Cena, Premiazioni |
+| `graduation` | Laurea | «Laurea di Giulia» | Discussione, Brindisi, Pranzo |
+| `other` | Altro | «La festa di Sofia» | Arrivi, Aperitivo, Cena, Musica |
+
+Uno stile pensato per un battesimo, quindi, non scrive nomi di sposi nella `demo`: lascia i testi al generatore (o, con `fixedDemo`, usa un titolo da battesimo come «Il battesimo di Leonardo» e la firma dei genitori) e va nella categoria «Battesimi e nascite».
+
 Le etichette e i titoli scritti dallo stile («Dettagli del nostro giorno», «Ci sposiamo», «Dress code»…) stanno in `demo` e sono in italiano. In inglese il motore **non li usa**: per ogni blocco prende, nell'ordine,
 1. la versione inglese scritta dallo stile in `demoEn`, se c'è;
 2. altrimenti le etichette di default in inglese del blocco (`defaultsEn` in `shared/src/blocks.ts`).
@@ -374,7 +388,9 @@ Il validatore controlla, in ordine: il manifest (chiavi ammesse, tipi, `themeCol
 
 Uno stile finito si installa anche dalla console admin, scheda **Template → Carica un template**, senza rilascio: lo ZIP viene controllato con lo stesso validatore di `validate-theme` e, se passa, il server lo installa in `themes/<id>/`, la stessa cartella di tutti gli stili. Il tema nuovo nasce **disattivato**: si controlla con «Apri anteprima» e poi si attiva.
 
-Le **categorie** (Matrimoni, Compleanni, Feste…) non stanno in `theme.json`: si creano nella stessa scheda (nome italiano e inglese, icona dalla libreria, ordine) e si assegnano a ogni template dalla sua scheda. Un template può stare in più categorie; uno appena caricato non ne ha, e finché non gliene dai una il cliente lo trova solo in «Tutti».
+Le **categorie** (Matrimoni, Compleanni, Feste, Battesimi…) non stanno in `theme.json`: si creano nella stessa scheda (nome italiano e inglese, icona dalla libreria, ordine) e si assegnano a ogni template dalla sua scheda. Un template può stare in più categorie; uno appena caricato non ne ha, e finché non gliene dai una il cliente lo trova solo in «Tutti».
+
+Ogni categoria ha anche **«Esempi nelle anteprime come»**: il tipo di evento (Matrimonio, Compleanno, Baby shower, Battesimo, Evento aziendale, Laurea, Altro) con cui la demo e le anteprime dei suoi template riempiono nomi, frasi e programma. Su «Automatico» si ricava dal nome della categoria («Battesimi e nascite» → Battesimo, «Compleanni» → Compleanno…). Un template in più categorie mostra a caso uno dei loro tipi; uno senza categorie mostra un matrimonio.
 
 ### Formato esatto
 

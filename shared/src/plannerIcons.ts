@@ -51,7 +51,7 @@ export function isPlannerIcon(v: unknown): v is PlannerIcon {
 
 // Icona di partenza per il tipo di evento, finché il cliente non ne sceglie un'altra.
 export function defaultPlannerIcon(eventType?: string): PlannerIcon {
-  return ({ wedding: "gem", birthday: "cake", baby: "baby", corporate: "briefcase", graduation: "graduation-cap" } as Record<string, PlannerIcon>)[eventType ?? ""] ?? "sparkles";
+  return ({ wedding: "gem", birthday: "cake", baby: "baby", baptism: "church", corporate: "briefcase", graduation: "graduation-cap" } as Record<string, PlannerIcon>)[eventType ?? ""] ?? "sparkles";
 }
 
 // La stessa libreria vale anche per le categorie dei template.

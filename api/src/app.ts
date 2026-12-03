@@ -975,6 +975,8 @@ export async function buildApp() {
     const lang = ((req.query as { lang?: string }).lang ?? req.cookies.lang) === "en" ? "en" : "it";
     // Le miniature usano la pagina senza busta; l'anteprima la chiede con cover=1.
     const cover = (req.query as { cover?: string }).cover === "1";
+    // Catalogo aggiornato (in cache 15 secondi): gli esempi seguono le categorie del template.
+    await loadCatalog().catch(() => undefined);
     const html = quietScroll(renderInvitePage({ theme, config: sampleConfig(theme.manifest, lang), slug: "demo", features: new Set(ADDON_KEYS), runtime: RUNTIME, preview: !cover }));
     // Ogni caricamento è un esempio diverso: niente cache.
     return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store").send(html);
@@ -1757,7 +1759,9 @@ export async function buildApp() {
       let id = slug(text(raw?.id, 40)) || slug(name) || "categoria";
       for (let n = 2; seen.has(id); n++) id = `${slug(name)}-${n}`;
       seen.add(id);
-      categories.push({ id, name, nameEn: text(raw?.nameEn, 40) || name, icon: isLibraryIcon(raw?.icon) ? (raw.icon as string) : "sparkles" });
+      // Tipo di evento degli esempi nelle anteprime dei template di questa categoria (facoltativo: senza, si ricava dal nome).
+      const eventType = isEventType(raw?.eventType) ? raw.eventType : undefined;
+      categories.push({ id, name, nameEn: text(raw?.nameEn, 40) || name, icon: isLibraryIcon(raw?.icon) ? (raw.icon as string) : "sparkles", ...(eventType ? { eventType } : {}) });
     }
     const c = await loadFullCatalog();
     const themesNext = c.themes.map((t) => ({ id: t.manifest.id, enabled: t.enabled, premium: t.premium, categories: t.categories.filter((x) => seen.has(x)) }));
@@ -2051,6 +2055,8 @@ export async function startApi() {
   await loadShopifySettings();
   await loadMailSettings();
   await loadMailTemplates();
+  // Catalogo caricato subito: le anteprime dei template sanno già quale tipo di evento mostrare negli esempi.
+  await loadCatalog().catch(() => undefined);
   // Se ADMIN_EMAIL è impostata, quell'utente diventa admin all'avvio (utile dopo il primo deploy).
   if (process.env.ADMIN_EMAIL) {
     await pool.query("UPDATE users SET role = 'admin' WHERE email = $1", [process.env.ADMIN_EMAIL.toLowerCase()]);

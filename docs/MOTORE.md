@@ -40,7 +40,7 @@ type InviteConfig = {
   themeId: string;                  // stile (cartella in themes/)
   model: string;                    // modello del catalogo (prezzo)
   addons: AddonKey[];               // funzioni acquistate
-  eventType: EventType;
+  eventType: EventType;             // wedding, birthday, baby, baptism, corporate, graduation, other
   locale: "it" | "en";
   event: Record<string, unknown>;   // title, hosts, eventDate, eventTime, address
   blocks: BlockInstance[];          // { id, type, hidden, props }

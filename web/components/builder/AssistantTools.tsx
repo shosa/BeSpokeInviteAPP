@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EVENT_TYPES, blockDef, newBlockId, presetQuestions, type Action, type BlockInstance, type BlockType, type Catalog, type EventType, type InviteConfig, type RsvpQuestion, type RsvpQuestionType } from "@inviteme/shared";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, X, Baby, Briefcase, CalendarDays, Cake, Check, ClipboardCheck, Eye, EyeOff, GraduationCap, Heart, ImagePlus, LayoutList, Loader2, MapPin, Music, Pause,
+  ArrowDown, ArrowLeft, ArrowUp, X, Baby, Briefcase, Church, CalendarDays, Cake, Check, ClipboardCheck, Eye, EyeOff, GraduationCap, Heart, ImagePlus, LayoutList, Loader2, MapPin, Music, Pause,
   PenLine, Play, Plus, Search, Shirt, Sparkles, Trash2, Wand2, type LucideIcon,
 } from "lucide-react";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -386,8 +386,8 @@ function BlocksTool({ ctx }: { ctx: ToolCtx }) {
 }
 
 // ───────────── Tipo di evento ─────────────
-const EVENT_ICON: Record<EventType, LucideIcon> = { wedding: Heart, birthday: Cake, baby: Baby, corporate: Briefcase, graduation: GraduationCap, other: Sparkles };
-const EVENT_EN: Record<EventType, string> = { wedding: "Wedding", birthday: "Birthday", baby: "Baby shower", corporate: "Corporate event", graduation: "Graduation", other: "Other" };
+const EVENT_ICON: Record<EventType, LucideIcon> = { wedding: Heart, birthday: Cake, baby: Baby, baptism: Church, corporate: Briefcase, graduation: GraduationCap, other: Sparkles };
+const EVENT_EN: Record<EventType, string> = { wedding: "Wedding", birthday: "Birthday", baby: "Baby shower", baptism: "Christening", corporate: "Corporate event", graduation: "Graduation", other: "Other" };
 function EventTool({ ctx }: { ctx: ToolCtx }) {
   const [done, setDone] = useState<number | null>(null);
   const [cur, setCur] = useState<EventType>(ctx.config.eventType);
