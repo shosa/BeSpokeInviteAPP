@@ -1594,7 +1594,7 @@ h2 .dt-pro { font-size: 11px; vertical-align: 4px; }
 @media (max-width: 760px) { .mus-grid { grid-template-columns: minmax(0, 1fr); } .mus-table .c-play { width: 200px; } }
 
 /* BeSpoke AI: stato, consumi, modello, funzioni e prompt principale. */
-.ac .ai-set { display: grid; gap: 14px; max-width: 860px; }
+.ac .ai-set { display: grid; gap: 14px; }
 .ac .ai-status { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .ac .ai-status-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .ac .ai-status-main b { font: 600 14px var(--font-ui); color: var(--ink); display: flex; align-items: center; gap: 8px; }
