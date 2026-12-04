@@ -447,10 +447,29 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
     if (!rows[0]) return reply.code(404).send({ error: "Studio non trovato" });
     const [u, cl, lg] = await Promise.all([
       pool.query("SELECT email FROM users WHERE id = $1", [req.params.id]),
-      pool.query("SELECT count(*)::int AS n FROM pro_clients WHERE studio_id = $1", [req.params.id]),
+      pool.query(
+        `SELECT c.id, c.name, c.email, c.event_type, to_char(c.event_date, 'YYYY-MM-DD') AS event_date, c.archived, c.created_at,
+                (SELECT x.edit_count >= 1 FROM invitations x WHERE x.pro_client_id = c.id AND x.tier IS DISTINCT FROM 'save_the_date' ORDER BY x.created_at LIMIT 1) AS inv,
+                (SELECT x.edit_count >= 1 FROM invitations x WHERE x.pro_client_id = c.id AND x.tier = 'save_the_date' ORDER BY x.created_at LIMIT 1) AS std,
+                EXISTS (SELECT 1 FROM planners p WHERE p.pro_client_id = c.id) AS pl,
+                EXISTS (SELECT 1 FROM albums a WHERE a.pro_client_id = c.id) AS al,
+                (SELECT array_agg(COALESCE(o.draft->>'product', 'invitation')) FROM orders o WHERE o.pro_client_id = c.id AND o.invitation_id IS NULL AND o.planner_id IS NULL AND o.album_id IS NULL) AS pending,
+                (SELECT count(*)::int FROM pro_access a WHERE a.client_id = c.id) AS access
+         FROM pro_clients c WHERE c.studio_id = $1 ORDER BY c.archived, c.event_date NULLS LAST, c.created_at DESC`,
+        [req.params.id],
+      ),
       pool.query("SELECT reason, delta_inv, delta_pl, by_email, created_at FROM pro_ledger WHERE studio_id = $1 ORDER BY created_at DESC LIMIT 60", [req.params.id]),
     ]);
-    return { ...studioJson(rows[0]), email: u.rows[0]?.email ?? "", clients: cl.rows[0].n, ledger: lg.rows.map((r) => ({ at: r.created_at, what: r.reason, invitations: r.delta_inv, planners: r.delta_pl, by: r.by_email })) };
+    // Stato dei prodotti di ogni cliente: on (pubblicato o attivo), work (bozza), todo (da attivare), off.
+    const st = (live: boolean | null, has: boolean, pend: boolean) => (live === true || (live === null && has) ? "on" : live === false ? "work" : pend ? "todo" : "off");
+    const clientRows = cl.rows.map((r) => {
+      const p = (r.pending as string[] | null) ?? [];
+      return {
+        id: r.id, name: r.name, email: r.email, eventType: r.event_type, eventDate: r.event_date, archived: r.archived, createdAt: r.created_at, access: r.access > 0,
+        products: { invitation: st(r.inv, false, p.includes("invitation")), savethedate: st(r.std, false, p.includes("savethedate")), planner: st(null, r.pl, p.includes("planner")), album: st(null, r.al, p.includes("album")) },
+      };
+    });
+    return { ...studioJson(rows[0]), email: u.rows[0]?.email ?? "", clients: clientRows.length, clientRows, ledger: lg.rows.map((r) => ({ at: r.created_at, what: r.reason, invitations: r.delta_inv, planners: r.delta_pl, by: r.by_email })) };
   });
 
   // Nuovo studio: l'utente con quell'email (creato se non c'è) diventa uno studio Pro.

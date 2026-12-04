@@ -5,6 +5,7 @@ import { Fold } from "./Fold";
 import { toast } from "sonner";
 import { Switch } from "../ui/Switch";
 import { useLang, useT } from "@/lib/lang";
+import { askConfirm } from "./dialog";
 
 // Impostazioni della posta: mittente, risposte e interruttori per tipo di email. La chiave Resend resta nel .env.
 type Settings = { fromName: string; fromEmail: string; replyTo: string; notifyRsvp: boolean; orderConfirm: boolean; accent: string };
@@ -234,7 +235,7 @@ function TemplateEditor({ templates, accent, onSaved }: { templates: TemplateInf
   }
 
   async function reset() {
-    if (!confirm(t("Riportare questa email al testo predefinito?", "Restore this email to the default text?"))) return;
+    if (!(await askConfirm({ title: t("Ripristinare il testo predefinito?", "Restore the default text?"), message: t("Le modifiche a questa email vanno perse.", "Your changes to this email are lost."), confirmLabel: t("Ripristina", "Restore") }))) return;
     const res = await fetch("/api/admin/mail/template", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, reset: true, lang: mailLang }) });
     if (!res.ok) return toast.error(t("Ripristino non riuscito", "Restore failed"));
     toast.success(t("Testo ripristinato.", "Text restored."));

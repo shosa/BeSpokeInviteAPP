@@ -6,6 +6,7 @@ import { Switch } from "../ui/Switch";
 import { Accordion } from "../ui/Accordion";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { useT } from "@/lib/lang";
+import { askConfirm } from "./dialog";
 
 export function MusicLibrary({ tracks, onChange }: { tracks: MusicTrack[]; onChange: () => void }) {
   const tr = useT();
@@ -42,7 +43,7 @@ export function MusicLibrary({ tracks, onChange }: { tracks: MusicTrack[]; onCha
     onChange();
   }
   async function remove(id: string) {
-    if (!confirm(tr("Eliminare questo brano dalla libreria? Gli inviti che lo usano smetteranno di riprodurlo.", "Delete this track from the library? Invitations using it will stop playing it."))) return;
+    if (!(await askConfirm({ title: tr("Eliminare questo brano?", "Delete this track?"), message: tr("Esce dalla libreria e gli inviti che lo usano smetteranno di riprodurlo.", "It leaves the library and invitations using it will stop playing it."), confirmLabel: tr("Elimina", "Delete"), danger: true }))) return;
     await fetch(`/api/admin/music/${id}`, { method: "DELETE" });
     load();
     onChange();

@@ -19,6 +19,7 @@ import { AdminEvents, type View } from "./admin/AdminEvents";
 import { AdminPro } from "./admin/AdminPro";
 import { CommandPalette } from "./admin/CommandPalette";
 import { CrumbCtx, type Crumb } from "./admin/crumbs";
+import { DialogHost } from "./admin/dialog";
 import { MusicLibrary } from "./admin/MusicLibrary";
 import { Camera, BookOpen, CalendarDays, CalendarHeart, Briefcase, LayoutDashboard, MoreHorizontal, ShoppingBag, Users, Mail, LayoutTemplate, Music, Image as ImageIcon, Search, Store, Send, Sparkles, X, type LucideIcon } from "lucide-react";
 import "./admin/console.css";
@@ -189,7 +190,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
   const current = ALL.find((x) => x.id === tab);
   // Su una scheda (evento, cliente, ordine…) il titolo della sezione lascia il posto alla scheda.
   const detailOpen = Boolean((tab === "eventi" && openEvent) || (tab === "clienti" && openUser) || (tab === "ordini" && openOrder) || (tab === "planner" && openPlanner)
-    || (tab === "album" && openAlbum) || ((tab === "inviti" || tab === "savethedate") && invitationId));
+    || (tab === "album" && openAlbum) || (tab === "pro" && openStudio) || ((tab === "inviti" || tab === "savethedate") && invitationId));
   const needsShopify = shopify !== null && !shopify.configured && !shopify.demo;
 
   return (
@@ -260,7 +261,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
           {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("savethedate", id); }} />}
           {tab === "album" && <AdminAlbums go={go} openId={openAlbum} onOpen={(id) => { setOpenAlbum(id); pushPath("album", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "planner" && <AdminPlanners go={go} openId={openPlanner} onOpen={(id) => { setOpenPlanner(id); pushPath("planner", id); window.scrollTo({ top: 0 }); }} />}
-          {tab === "pro" && <AdminPro openId={openStudio} />}
+          {tab === "pro" && <AdminPro go={go} openId={openStudio} onOpen={(id) => { setOpenStudio(id); pushPath("pro", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "template" && (catalog ? <ThemesAdmin key="inv" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind !== "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
           {tab === "template-std" && (catalog ? <ThemesAdmin key="std" kind="savethedate" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind === "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
           {tab === "musica" && <MusicLibrary tracks={catalog?.music ?? []} onChange={reload} />}
@@ -313,6 +314,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
       )}
       {searching && <CommandPalette go={go} onClose={() => setSearching(false)} />}
       <AdminAgent />
+      <DialogHost />
     </main>
     </CrumbCtx.Provider>
   );

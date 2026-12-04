@@ -1421,3 +1421,65 @@ textarea.crm-in { height: auto; min-height: 76px; padding: 8px; margin: 0; borde
 /* Badge PRO: cliente o prodotto di uno studio Pro (wedding planner) */
 .dt-pro { margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: #1c1917; color: #f3e6cf; font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; vertical-align: 1px; }
 h2 .dt-pro { font-size: 11px; vertical-align: 4px; }
+
+/* ── Wedding planner (Pro): elenco e pagina dello studio nello stile della console ── */
+.apro-table { min-width: 760px; }
+.apro-table td { height: 52px; }
+.apro-table .c-who { width: 30%; }
+.apro-table .c-num, .apro-table th.c-num { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
+.apro-table .c-plan { width: 22%; }
+.apro-table .c-st { width: 110px; }
+.apro-table .c-date { width: 96px; }
+.apro-zero { color: #b42318; font-weight: 600; }
+.apro-empty2 { display: grid; gap: 4px; justify-items: center; text-align: center; padding: 28px 16px; }
+.apro-empty2 b { color: var(--ink); font-size: 14px; }
+.apro-empty2 span { max-width: 56ch; }
+.apro-state { margin-top: 6px; }
+.apro-credits2 { display: grid; gap: 10px; padding: 12px 14px 14px; }
+.apro-credit2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "txt num" "acts acts"; gap: 8px 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafaf9; }
+.apro-credit2 > div:first-child { grid-area: txt; display: grid; gap: 2px; min-width: 0; }
+.apro-credit2 b { font-weight: 600; }
+.apro-credit2 small { color: var(--ink-soft); font-size: 12px; }
+.apro-credit2 strong { grid-area: num; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.apro-step { grid-area: acts; display: flex; gap: 6px; }
+.apro-f { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-soft); min-width: 0; }
+.apro-f .dt-select { width: 100%; box-sizing: border-box; color: var(--ink); }
+.apro-plan { display: grid; gap: 12px; justify-items: start; padding: 12px 14px 14px; }
+.apro-plan .dt-note { margin: 0; }
+.apro-plan-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.apro-clients { min-width: 520px; }
+.apro-clients .c-date { width: 90px; }
+.apro-clients .c-prods { width: 232px; }
+.apro-clients .c-acc { width: 110px; font-size: 12.5px; }
+.apro-clients tr.is-archived td { opacity: 0.6; }
+.apro-ledger { min-width: 480px; }
+.apro-ledger .c-date { width: 84px; }
+.apro-ledger .c-num { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.apro-ledger .is-plus { color: #166534; font-weight: 600; }
+.apro-ledger .is-minus { color: #b42318; font-weight: 600; }
+.apro-modal { width: min(440px, calc(100% - 24px)); display: grid; gap: 12px; padding: 20px; border-radius: 12px; }
+.apro-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.apro-modal-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.apro-modal .dt-btn.is-primary { justify-self: start; }
+@media (max-width: 760px) { .apro-plan-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* Finestre della console (al posto di confirm/prompt del browser) */
+.cd-back { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 16px; background: rgba(28, 25, 23, 0.36); animation: cdFade 0.14s ease both; }
+.cd { width: min(420px, 100%); display: grid; gap: 12px; padding: 18px 18px 16px; border-radius: 12px; background: #fff; box-shadow: 0 24px 60px -20px rgba(28, 25, 23, 0.45), 0 0 0 1px rgba(28, 25, 23, 0.06); font-family: var(--font-ui, system-ui), sans-serif; font-size: 13.5px; color: #1c1917; animation: cdIn 0.18s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.cd-head { display: flex; align-items: flex-start; gap: 10px; }
+.cd-head h2 { flex: 1; margin: 2px 0 0; font: 600 16px/1.35 var(--font-ui, system-ui), sans-serif; letter-spacing: -0.01em; }
+.cd-ico { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: #fdecea; color: #b42318; }
+.cd-x { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border: 0; border-radius: 7px; background: none; color: #78716c; cursor: pointer; }
+.cd-x:hover { background: #f5f5f4; color: #1c1917; }
+.cd-msg { margin: 0; color: #57534e; line-height: 1.5; }
+.cd-in { height: 36px; padding: 0 10px; border: 1px solid #e7e5e4; border-radius: 8px; font: inherit; color: #1c1917; }
+.cd-in:focus { outline: 0; border-color: #8a6427; box-shadow: 0 0 0 3px rgba(138, 100, 39, 0.14); }
+.cd-in[aria-invalid="true"] { border-color: #b42318; }
+.cd-err { margin: -4px 0 0; color: #b42318; font-size: 12.5px; }
+.cd-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.cd .dt-btn { height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
+.cd .dt-btn.is-primary { background: #8a6427; border-color: #8a6427; color: #fff; }
+.cd .dt-btn.is-danger { background: #b42318; border-color: #b42318; color: #fff; }
+@keyframes cdFade { from { opacity: 0; } }
+@keyframes cdIn { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .cd-back, .cd { animation: none; } }

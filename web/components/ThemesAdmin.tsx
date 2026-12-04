@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { askConfirm } from "./admin/dialog";
 import { EVENT_TYPES, categoryEventType, type Catalog, type EventType, type TemplateCategory } from "@inviteme/shared";
 import { LibraryIcon, PlannerIconPicker } from "./planner/PlannerIcon";
 import { Fold } from "./admin/Fold";
@@ -68,7 +69,7 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
   }
 
   async function remove(id: string, name: string) {
-    if (!window.confirm(t(`Eliminare il template «${name}»? La cartella themes/${id} viene cancellata dal server.`, `Delete the «${name}» template? The themes/${id} folder is removed from the server.`))) return;
+    if (!(await askConfirm({ title: t(`Eliminare il template «${name}»?`, `Delete the «${name}» template?`), message: t(`La cartella themes/${id} viene cancellata dal server.`, `The themes/${id} folder is removed from the server.`), confirmLabel: t("Elimina", "Delete"), danger: true }))) return;
     const res = await fetch(`/api/admin/themes/${id}`, { method: "DELETE" });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) return toast.error(data.error ?? t("Eliminazione non riuscita", "Delete failed"));
@@ -87,7 +88,7 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
       const data = (await res.json().catch(() => ({}))) as UploadError & { id?: string; name?: string; replaced?: boolean; warnings?: string[] };
       if (res.status === 409 && data.code === "exists") {
         setBusy(false);
-        if (window.confirm(`${data.error}. ${t("Vuoi sostituirlo con questo ZIP? Gli inviti che lo usano vedranno subito la versione nuova.", "Replace it with this ZIP? Invitations using it will see the new version straight away.")}`)) return upload(file, true);
+        if (await askConfirm({ title: t("Sostituire il template?", "Replace the template?"), message: `${data.error}. ${t("Gli inviti che lo usano vedranno subito la versione nuova.", "Invitations using it will see the new version straight away.")}`, confirmLabel: t("Sostituisci", "Replace") })) return upload(file, true);
         return;
       }
       if (!res.ok) {
@@ -217,7 +218,7 @@ function CategoryManager({ categories, counts, onSaved }: { categories: Template
   }
 
   const [open, setOpen] = useState(false);
-  const closeEditor = () => { if (dirty && !window.confirm(t("Chiudere senza salvare le modifiche?", "Close without saving the changes?"))) return; setRows(fresh()); setIconFor(null); setOpen(false); };
+  const closeEditor = async () => { if (dirty && !(await askConfirm({ title: t("Chiudere senza salvare?", "Close without saving?"), message: t("Le modifiche alle categorie vanno perse.", "Your category changes are lost."), confirmLabel: t("Chiudi senza salvare", "Close without saving"), danger: true }))) return; setRows(fresh()); setIconFor(null); setOpen(false); };
 
   // Nella pagina: una riga compatta con le categorie; l'editor completo si apre in una finestra.
   if (!open) return (
@@ -257,7 +258,7 @@ function CategoryManager({ categories, counts, onSaved }: { categories: Template
                 <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t("Sposta su", "Move up")}>↑</button>
                 <button type="button" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label={t("Sposta giù", "Move down")}>↓</button>
               </div>
-              <button type="button" className="link tpl-catman-del" onClick={() => { if (!r.id || window.confirm(t(`Eliminare la categoria «${r.name}»? I template restano, perdono solo questa categoria.`, `Delete the category «${r.nameEn || r.name}»? Templates stay, they only lose this category.`))) setRows((l) => l.filter((x) => x.key !== r.key)); }}>{t("Elimina", "Delete")}</button>
+              <button type="button" className="link tpl-catman-del" onClick={async () => { if (!r.id || await askConfirm({ title: t(`Eliminare la categoria «${r.name}»?`, `Delete the category «${r.nameEn || r.name}»?`), message: t("I template restano, perdono solo questa categoria. Diventa definitivo quando salvi le categorie.", "Templates stay, they only lose this category. It becomes final when you save the categories."), confirmLabel: t("Elimina", "Delete"), danger: true })) setRows((l) => l.filter((x) => x.key !== r.key)); }}>{t("Elimina", "Delete")}</button>
             </div>
             <label className="tpl-catman-kind">
               <span>{t("Esempi nelle anteprime come", "Previews show examples of a")}</span>

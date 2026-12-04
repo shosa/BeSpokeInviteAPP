@@ -17,15 +17,15 @@ export const cleanSubject = (s: string) => s.replace(/[\u0000-\u001f\u007f]+/g, 
 // Logo incorporato nell'email (allegato inline, src="cid:…"): molti client non scaricano le immagini remote,
 // e il logo da URL compariva come immagine mancante. Il file è lo stesso servito dal frontend.
 const LOGO_CID = "bespoke-logo";
-let logoBase64: string | null | undefined;
-function inlineLogo(): string | null {
-  if (logoBase64 !== undefined) return logoBase64;
-  const rel = path.join("web", "public", "brand", "logo-email.png");
+const logoBase64: Partial<Record<MailLang, string | null>> = {};
+function inlineLogo(lang: MailLang): string | null {
+  if (logoBase64[lang] !== undefined) return logoBase64[lang]!;
+  const rel = path.join("web", "public", "brand", `logo-email-${lang}.png`);
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [path.join(process.cwd(), rel), path.join(process.cwd(), "..", rel), path.join(here, "..", "..", rel)];
   const file = candidates.find((f) => fs.existsSync(f));
-  logoBase64 = file ? fs.readFileSync(file).toString("base64") : null;
-  return logoBase64;
+  logoBase64[lang] = file ? fs.readFileSync(file).toString("base64") : null;
+  return logoBase64[lang]!;
 }
 
 // Invio di una email. Con RESEND_API_KEY parte davvero; senza, va nella tabella outbox.
@@ -38,8 +38,9 @@ export async function sendMail(msg: MailMessage, kind: MailKind = "other"): Prom
   try {
     if (key) {
       // Il logo viaggia dentro l'email; senza il file resta l'URL remoto come riserva.
-      const logo = msg.html.includes(LOGO_URL()) ? inlineLogo() : null;
-      const html = logo ? msg.html.split(LOGO_URL()).join(`cid:${LOGO_CID}`) : msg.html;
+      const logoLang: MailLang | null = msg.html.includes(LOGO_URL("it")) ? "it" : msg.html.includes(LOGO_URL("en")) ? "en" : null;
+      const logo = logoLang ? inlineLogo(logoLang) : null;
+      const html = logo && logoLang ? msg.html.split(LOGO_URL(logoLang)).join(`cid:${LOGO_CID}`) : msg.html;
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -68,9 +69,9 @@ export async function sendMail(msg: MailMessage, kind: MailKind = "other"): Prom
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
-// Logo delle email: PNG trasparente ritagliato (440 px, mostrato a 220), servito dal frontend.
-// L'originale è in web/public/brand/logo.png.
-const LOGO_URL = () => `${appUrl()}/brand/logo-email.png`;
+// Logo delle email: lo stesso della barra di navigazione («The Bespoke Invite» con «Inviti digitali» sotto),
+// salvato come PNG trasparente a 3× (792×168, mostrato a 264×56) in italiano e in inglese, servito dal frontend.
+const LOGO_URL = (lang: MailLang) => `${appUrl()}/brand/logo-email-${lang === "en" ? "en" : "it"}.png`;
 
 function shell(title: string, body: string, footer?: string, lang: MailLang = "it"): string {
   const accent = getMailSettings().accent;
@@ -78,7 +79,7 @@ function shell(title: string, body: string, footer?: string, lang: MailLang = "i
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fdfbf7;padding:36px 12px"><tr><td align="center">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #e9dcc6;border-radius:22px;overflow:hidden;border-collapse:separate">
 <tr><td align="center" style="padding:36px 40px 0">
-<a href="${esc(appUrl())}" style="text-decoration:none"><img src="${esc(LOGO_URL())}" width="220" height="181" alt="The Bespoke Invite" style="display:block;width:220px;height:181px;border:0;outline:none;color:${accent};font:400 20px Georgia,'Times New Roman',serif"></a>
+<a href="${esc(appUrl())}" style="text-decoration:none"><img src="${esc(LOGO_URL(lang))}" width="264" height="56" alt="The Bespoke Invite" style="display:block;width:264px;max-width:100%;height:auto;border:0;outline:none;color:#2a2119;font:300 26px Georgia,'Times New Roman',serif"></a>
 <div style="height:1px;background:#e9dcc6;margin:28px 0 0"></div>
 </td></tr>
 <tr><td style="padding:28px 40px 34px">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Check, EyeOff, ExternalLink, Infinity as InfinityIcon, LayoutDashboard, QrCode, Search, Trash2 } from "lucide-react";
 import { useT } from "@/lib/lang";
+import { askConfirm, askText } from "./dialog";
 import { fmtDate, fmtShort } from "./format";
 import type { Go } from "./types";
 import { useCrumbs } from "./crumbs";
@@ -123,15 +124,18 @@ function AlbumPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void 
     toast.success(ok);
     void loadDetail();
   }
-  function editLimit() {
-    const v = window.prompt(t("Tetto di foto per questo album (0 = illimitato):", "Photo limit for this album (0 = unlimited):"), String(d!.photoLimit));
+  async function editLimit() {
+    const v = await askText({
+      title: t("Tetto di foto", "Photo limit"), message: t("Quante foto possono caricare gli ospiti di questo album. 0 = illimitato.", "How many photos this album's guests can upload. 0 = unlimited."),
+      initial: String(d!.photoLimit), type: "number", inputMode: "numeric", confirmLabel: t("Salva", "Save"),
+      validate: (x) => (Number.isInteger(Number(x.trim())) && Number(x.trim()) >= 0 && x.trim() !== "" ? null : t("Scrivi un numero intero, 0 per illimitato", "Write a whole number, 0 for unlimited")),
+    });
     if (v === null) return;
     const n = Number(v.trim());
-    if (!Number.isInteger(n) || n < 0) return toast.error(t("Scrivi un numero intero, 0 per illimitato", "Write a whole number, 0 for unlimited"));
     void patch({ photoLimit: n }, n === 0 ? t("Album senza limiti di foto.", "Album with no photo limit.") : t(`Tetto portato a ${n} foto.`, `Limit set to ${n} photos.`));
   }
   async function deletePhotos() {
-    if (!sel.size || !window.confirm(t(`Eliminare ${sel.size} foto? Non si annulla.`, `Delete ${sel.size} photos? This can't be undone.`))) return;
+    if (!sel.size || !(await askConfirm({ title: t(`Eliminare ${sel.size} foto?`, `Delete ${sel.size} photos?`), message: t("Le foto e i loro file vanno via per sempre: non si annulla.", "The photos and their files are removed for good: this can't be undone."), confirmLabel: t("Elimina", "Delete"), danger: true }))) return;
     setBusy(true);
     const res = await fetch(`/api/albums/${id}/photos/delete`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...sel] }) });
     setBusy(false);

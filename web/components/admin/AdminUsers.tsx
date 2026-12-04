@@ -7,6 +7,7 @@ import { fmtDate, fmtShort } from "./format";
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
 import { CrmFields } from "./CrmFields";
+import { askConfirm, askText } from "./dialog";
 import { PackBadge } from "../ui/PackBadge";
 import { useCrumbs } from "./crumbs";
 
@@ -174,11 +175,15 @@ function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: str
     if (await post(`/api/admin/users/${id}/access-link`)) toast.success(t("Link di accesso inviato.", "Sign-in link sent."));
   }
   async function removePending(orderId: string) {
-    if (!window.confirm(t("Togliere questo acquisto da attivare?", "Remove this purchase to activate?"))) return;
+    if (!(await askConfirm({ title: t("Togliere questo acquisto?", "Remove this purchase?"), message: t("Sparisce dagli acquisti da attivare del cliente.", "It disappears from the customer's purchases to activate."), confirmLabel: t("Togli", "Remove"), danger: true }))) return;
     if (await post(`/api/admin/pending/${encodeURIComponent(orderId)}`, undefined, "DELETE")) { toast.success(t("Acquisto tolto.", "Purchase removed.")); void load(); }
   }
   async function changeEmail() {
-    const next = window.prompt(t("Nuova email del cliente:", "Customer's new email:"), d?.user.email ?? "");
+    const next = await askText({
+      title: t("Cambia email", "Change email"), message: t("Il cliente entrerà con questo indirizzo e riceverà qui le email.", "The customer will sign in with this address and get emails here."),
+      initial: d?.user.email ?? "", type: "email", inputMode: "email", confirmLabel: t("Salva", "Save"),
+      validate: (x) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.trim()) ? null : t("Email non valida", "Invalid email")),
+    });
     if (!next || next.trim().toLowerCase() === d?.user.email) return;
     if (await post(`/api/admin/users/${id}`, { email: next.trim() }, "PATCH")) { toast.success(t("Email aggiornata.", "Email updated.")); void load(); }
   }

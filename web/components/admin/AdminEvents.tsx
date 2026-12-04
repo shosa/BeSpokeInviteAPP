@@ -9,6 +9,7 @@ import { fmtEuro } from "./format";
 import { CrmFields, type Crm } from "./CrmFields";
 import type { Go } from "./types";
 import { useCrumbs } from "./crumbs";
+import { askConfirm } from "./dialog";
 
 // CRM, Eventi: ogni evento raccoglie il cliente, i suoi contatti e quello che ha comprato per l'occasione (invito,
 // Save the date, planner, album). Elenco con viste salvate e filtri; un clic apre la scheda (/admin/eventi/<chiave>).
@@ -285,7 +286,7 @@ function EventPage({ eventKey, go, onBack }: { eventKey: string; go: Go; onBack:
 
   async function remind(kind: "activate" | "album" | "access") {
     const label = kind === "access" ? t("il link di accesso", "the sign-in link") : kind === "album" ? t("il promemoria per l'album", "the album reminder") : t("il promemoria per attivare l'acquisto", "the reminder to activate the purchase");
-    if (!window.confirm(t(`Mandare a ${c.email} ${label}?`, `Send ${label} to ${c.email}?`))) return;
+    if (!(await askConfirm({ title: t("Mandare l'email?", "Send the email?"), message: t(`Mando a ${c.email} ${label}.`, `I'll send ${label} to ${c.email}.`), confirmLabel: t("Manda", "Send") }))) return;
     setBusy(true);
     const res = await fetch(`/api/admin/events/${encodeURIComponent(eventKey)}/remind`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }) });
     const out = (await res.json().catch(() => ({}))) as { error?: string };
