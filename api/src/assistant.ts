@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { AssistantSettings } from "./assistantSettings";
+import type { AssistantSettings, Capability } from "./assistantSettings";
 import {
   BLOCKS,
   BLOCK_TYPES,
@@ -20,8 +20,8 @@ import {
 // Assistente del builder: il cliente chiede a parole, il modello usa strumenti tipizzati sul modello a blocchi.
 // Il modello non scrive mai markup. Ogni modifica passa da validateActions; le ricerche di foto le esegue il server.
 
-const MAX_ROUNDS = 8; // giri di strumenti per messaggio
-const MAX_CHAT = 12; // messaggi di cronologia inviati al modello
+const MAX_ROUNDS = 8; // giri di strumenti per messaggio (ripiego: la console lo imposta)
+const MAX_CHAT = 12; // messaggi di cronologia inviati al modello (ripiego: la console lo imposta)
 const MAX_MESSAGE = 1000; // caratteri per messaggio del cliente
 const MAX_PHOTO_HITS = 3; // foto proposte per ogni ricerca: tre, mai di più
 const MAX_CHOICE = 3; // opzioni per ogni scelta: tre, mai di più
@@ -51,7 +51,7 @@ export type AssistantDeps = {
   findOwned: (id: string, userId: string) => Promise<OwnedInvitation | null>;
   loadCatalog: () => Promise<Catalog>;
   apiKey: string | undefined;
-  loadSettings: () => Promise<AssistantSettings>; // modello, sforzo e limite scelti dalla console
+  loadSettings: () => Promise<Pick<AssistantSettings, "model" | "effort" | "callLimit"> & Partial<AssistantSettings>>; // modello, sforzo e limite scelti dalla console
   makeCall: (apiKey: string) => ModelCall;
   // reserved: la richiesta era già stata prenotata con reserveCall (recordUsage la restituisce se non è contata).
   recordUsage: (invitationId: string, model: string, usage: Usage, actions: number, state: { counted: boolean; asked: boolean; freeRun: number; reserved?: boolean }) => Promise<void>;
@@ -83,7 +83,8 @@ export type AssistantBody = {
 export type AssistantOutcome = { status: number; body: AssistantBody | { error: string } };
 
 // Prompt di sistema: stabile, quindi in cache. Il catalogo dei blocchi è ricavato dal modello a blocchi.
-const SYSTEM_INTRO = `Sei l'organizzatrice di eventi che aiuta una persona a preparare l'invito del suo evento. Parli come una persona gentile e competente, non come un programma.
+// Prompt principale originale: la console può sostituirlo (settings.prompt). La parte tecnica sotto resta fissa.
+export const DEFAULT_PROMPT = `Sei l'organizzatrice di eventi che aiuta una persona a preparare l'invito del suo evento. Parli come una persona gentile e competente, non come un programma.
 Usa frasi brevi, parole semplici, tono caldo. Non usare mai parole tecniche: niente blocchi, campi, moduli a blocchi, JSON, template, id, strumenti, schema. Parla di cose che la persona vede: la copertina, il programma, le foto, il messaggio, il modulo per rispondere, i colori, la musica.
 Non fare domande di conferma su quello che la persona ti ha già chiesto: se ha scritto un nome, una data, un colore, usalo e basta. Non chiudere con «Confermi?» o «Va bene?». Chiedi solo ciò che manca davvero, tutto in un messaggio solo, e in quel caso non modificare nulla.
 Quando hai fatto le modifiche, racconta il risultato in una o due frasi, come farebbe una persona: «Ho messo il tramonto in cima e il dress code salvia e oro.» Non elencare sigle, non citare strumenti né esiti tecnici.
@@ -138,12 +139,42 @@ function blockCatalogText(): string {
   }).join("\n");
 }
 
-const SYSTEM_PROMPT = [
-  SYSTEM_INTRO,
+const PROMPT_TECH = [
   `Tipi di blocco disponibili e i loro campi:\n${blockCatalogText()}`,
   `Dati dell'evento modificabili: ${EVENT_FIELDS.map((f) => f.key).join(", ")}.`,
   `Tipi di evento: ${EVENT_TYPES.map((e) => e.id).join(", ")}.`,
 ].join("\n\n");
+
+// Funzioni spente dalla console: gli strumenti relativi non arrivano al modello, e il prompt lo dice.
+const CAP_TOOLS: Record<Capability, string[]> = {
+  photos: ["searchPhotos", "usePhoto", "askPhoto"],
+  places: ["searchPlaces", "askPlace"],
+  theme: ["setTheme"],
+  structure: ["addBlock", "removeBlock", "moveBlock"],
+  rsvp: ["setRsvpQuestions"],
+  colors: ["setBlockLook"],
+};
+const CAP_TEXT: Record<Capability, string> = {
+  photos: "cercare foto stock",
+  places: "cercare indirizzi",
+  theme: "cambiare lo stile grafico",
+  structure: "aggiungere, togliere o spostare parti dell'invito",
+  rsvp: "cambiare le domande del modulo di conferma",
+  colors: "cambiare i colori delle singole parti",
+};
+const offCaps = (caps?: Partial<Record<Capability, boolean>>) => (Object.keys(CAP_TOOLS) as Capability[]).filter((c) => caps?.[c] === false);
+
+export function systemPrompt(settings: Partial<Pick<AssistantSettings, "prompt" | "caps">>): string {
+  const off = offCaps(settings.caps);
+  const parts = [settings.prompt?.trim() || DEFAULT_PROMPT, PROMPT_TECH];
+  if (off.length) parts.push(`In questa chat non puoi ${off.map((c) => CAP_TEXT[c]).join(", ")}. Se la persona lo chiede, dille in una riga che può farlo da sé nell'editor dell'invito.`);
+  return parts.join("\n\n");
+}
+
+function toolsFor(caps?: Partial<Record<Capability, boolean>>): Anthropic.Tool[] {
+  const hidden = new Set(offCaps(caps).flatMap((c) => CAP_TOOLS[c]));
+  return TOOLS.filter((t) => !hidden.has(t.name));
+}
 
 // Uno strumento con i suoi campi: tutti obbligatori e nessun campo in più (schema stretto).
 function tool(name: string, description: string, properties: Record<string, unknown>): Anthropic.Tool {
@@ -311,12 +342,12 @@ function mediaInConfig(config: InviteConfig): string[] {
   return out;
 }
 
-function parseChat(body: unknown): ChatMessage[] | null {
+function parseChat(body: unknown, maxChat = MAX_CHAT): ChatMessage[] | null {
   if (!body || typeof body !== "object") return null;
   const raw = (body as { messages?: unknown }).messages;
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const out: ChatMessage[] = [];
-  for (const m of raw.slice(-MAX_CHAT)) {
+  for (const m of raw.slice(-maxChat)) {
     if (!m || typeof m !== "object") return null;
     const { role, content } = m as { role?: unknown; content?: unknown };
     if (role !== "user" && role !== "assistant") return null;
@@ -354,6 +385,7 @@ export async function handleAssistant(deps: AssistantDeps, input: { id: string; 
   if (!inv) return { status: 404, body: { error: "Invito non trovato" } };
   if (!deps.apiKey) return { status: 503, body: { error: "L'assistente non è attivo: manca la chiave del modello" } };
   const settings = await deps.loadSettings();
+  if (settings.enabled === false) return { status: 503, body: { error: "BeSpoke AI è in pausa. Riprova più tardi." } };
   // Risposta a una scelta dell'assistente: può essere gratuita (vedi sotto), ma a crediti finiti non si manda nulla.
   const free = inv.assistant_asked && inv.assistant_free_run < MAX_FREE_RUN;
   const limit = settings.callLimit + (inv.assistant_bonus ?? 0);
@@ -361,7 +393,7 @@ export async function handleAssistant(deps: AssistantDeps, input: { id: string; 
   if (!unlimited && inv.assistant_calls >= limit) {
     return { status: 409, body: { error: "Hai usato tutte le richieste dell'assistente per questo invito" } };
   }
-  const chat = parseChat(input.body);
+  const chat = parseChat(input.body, settings.history ?? MAX_CHAT);
   if (!chat) return { status: 400, body: { error: "Messaggio non valido" } };
   const reserved = deps.reserveCall && !unlimited ? await deps.reserveCall(inv.id, limit) : false;
   if (deps.reserveCall && !unlimited && !reserved) {
@@ -370,7 +402,8 @@ export async function handleAssistant(deps: AssistantDeps, input: { id: string; 
 
   const catalog = await deps.loadCatalog();
   const rules = editRules(inv);
-  const tools = rules.readOnly ? undefined : TOOLS;
+  const tools = rules.readOnly ? undefined : toolsFor(settings.caps);
+  const system = systemPrompt(settings);
   // File ammessi: libreria musica, file già nell'invito, e le foto importate in questa richiesta.
   const mediaAllowed = new Set<string>([...catalog.music.filter((t) => t.enabled).map((t) => t.url), ...mediaInConfig(inv.config)]);
   // Indirizzi già proposti nella conversazione (il browser li rimanda) e quelli scritti dalla persona stessa.
@@ -493,14 +526,14 @@ export async function handleAssistant(deps: AssistantDeps, input: { id: string; 
   const usage = zeroUsage();
   let refused = false;
 
-  for (let round = 0; round < MAX_ROUNDS; round++) {
+  for (let round = 0; round < (settings.maxRounds ?? MAX_ROUNDS); round++) {
     let res: Anthropic.Message;
     try {
       res = await call({
         model: settings.model,
         max_tokens: 8000,
         output_config: { effort: settings.effort },
-        system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+        system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
         ...(tools ? { tools } : {}),
         messages,
       });

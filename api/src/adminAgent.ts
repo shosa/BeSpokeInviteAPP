@@ -36,7 +36,7 @@ const WRITE_NOTES = `
 - PUT /api/admin/categories {categories: [...]}
 - POST /api/admin/music/:id {title?, artist?, license?, enabled?} ; DELETE /api/admin/music/:id
 - POST /api/admin/media/delete {names: [file…]} → elimina file orfani (quelli in uso vengono saltati) ; POST /api/admin/media/cleanup → tutti gli orfani oltre 24 h ; DELETE /api/admin/media/:name
-- PUT /api/admin/assistant {model?, effort?, callLimit?} → impostazioni di BeSpoke AI per i clienti
+- PUT /api/admin/assistant {model?, effort?, callLimit?, enabled?, prompt? (null = originale), caps? {photos, places, theme, structure, rsvp, colors: boolean}, maxRounds? 2-16, history? 2-40} → impostazioni di BeSpoke AI per i clienti (i campi assenti restano come sono)
 - PUT /api/admin/mail {…impostazioni email} ; PUT /api/admin/mail/template {kind, template?, reset?, lang?} ; POST /api/admin/mail/test {to}
 - PUT /api/admin/shopify {…id di varianti e prodotti} ; POST /api/admin/shopify/test
 - POST /api/admin/pro {email, name, notify?} → nuovo studio Pro ; PATCH /api/admin/pro/:id {name?, active?: boolean (false = sospeso), plan?: {invitations, planners, renewDay 1-28, rollover}} ; POST /api/admin/pro/:id/credits {invitations?, planners?, reason?} → crediti in più (o in meno, mai sotto zero)

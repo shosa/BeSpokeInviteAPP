@@ -1,3 +1,4 @@
+import { ShoppingBag } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { CopyLink } from "@/components/CopyLink";
 import { DeleteDraft } from "@/components/DeleteDraft";
@@ -27,8 +28,7 @@ const COPY = {
     hello: "Ciao",
     summary: (live: number, prep: number, planners: number, pending: number) =>
       [`${live} ${live === 1 ? "invito online" : "inviti online"}`, `${prep} in preparazione`, `${planners} ${planners === 1 ? "planner" : "planner"}`].join(", ") + (pending ? `. ${pending} ${pending === 1 ? "acquisto aspetta" : "acquisti aspettano"} di essere aperti.` : "."),
-    buyInvite: "Acquista un invito",
-    buyPlanner: "Acquista un planner",
+    buy: "Acquista",
     toActivate: (n: number) => `Da attivare · ${n}`,
     invTag: "Invito", planTag: "Planner",
     invTitle: (n: number) => (n > 1 ? `${n} inviti ti aspettano` : "Un invito ti aspetta"),
@@ -60,8 +60,7 @@ const COPY = {
     hello: "Hi",
     summary: (live: number, prep: number, planners: number, pending: number) =>
       [`${live} live ${live === 1 ? "invitation" : "invitations"}`, `${prep} in progress`, `${planners} ${planners === 1 ? "planner" : "planners"}`].join(", ") + (pending ? `. ${pending} ${pending === 1 ? "purchase is" : "purchases are"} waiting to be opened.` : "."),
-    buyInvite: "Buy an invitation",
-    buyPlanner: "Buy a planner",
+    buy: "Shop",
     toActivate: (n: number) => `To activate · ${n}`,
     invTag: "Invitation", planTag: "Planner",
     invTitle: (n: number) => (n > 1 ? `${n} invitations are waiting` : "An invitation is waiting"),
@@ -122,7 +121,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const shopUrl = process.env.NEXT_PUBLIC_SHOP_URL ?? "https://thebespokeinvite.com";
   // Pulsanti d'acquisto: ognuno alla pagina del suo prodotto nel negozio (ricavata dagli ID della console).
   const links = await apiPublic<{ home: string; invitation: string | null; planner: string | null; bundle: string | null }>("/api/shop/links").catch(() => null);
-  const buyInviteUrl = links?.invitation ?? shopUrl;
+  const shopHomeUrl = links?.home ?? shopUrl;
   const buyPlannerUrl = links?.planner ?? shopUrl;
   const createLabel = lang === "en" ? "Create a test invitation" : "Crea un invito di prova";
 
@@ -195,8 +194,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <p>{c.summary(online.length, prep.length, planners.length, pending.length)}</p>
           </div>
           <div className="acx-buy">
-            {demo ? <DemoCreate label={createLabel} themes={demoThemes} models={demoModels} /> : <a className="acx-pill" href={buyInviteUrl}>{c.buyInvite}</a>}
-            <a className="acx-pill" href={buyPlannerUrl}>{c.buyPlanner}</a>
+            {demo && <DemoCreate label={createLabel} themes={demoThemes} models={demoModels} />}
+            <a className="acx-pill acx-shop" href={shopHomeUrl}><ShoppingBag size={16} aria-hidden="true" />{c.buy}</a>
           </div>
         </section>
 

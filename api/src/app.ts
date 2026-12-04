@@ -46,10 +46,10 @@ import {
 } from "@inviteme/shared";
 import Anthropic from "@anthropic-ai/sdk";
 import { pool, migrate, track } from "./db";
-import { handleAssistant, type OwnedInvitation } from "./assistant";
+import { DEFAULT_PROMPT, handleAssistant, type OwnedInvitation } from "./assistant";
 import { searchPlaces } from "./places";
 import { BoundedCache } from "./boundedCache";
-import { EFFORTS, listAssistantModels, loadAssistantSettings, saveAssistantSettings, type ModelOption } from "./assistantSettings";
+import { CAPABILITIES, EFFORTS, HISTORY, PROMPT_MAX, PROMPT_MIN, ROUNDS, assistantUsage, cleanCaps, listAssistantModels, loadAssistantSettings, saveAssistantSettings, type ModelOption } from "./assistantSettings";
 import { invalidateCatalog, loadCatalog, loadFullCatalog, reloadThemes, saveCatalog, themes } from "./catalog";
 import { previewShell } from "./engine/previewShell";
 import { SHOWCASE_SLUG_PREFIX, isShowcaseKey, showcaseConfig, showcaseThemeId } from "./showcase";
@@ -410,7 +410,7 @@ export async function buildApp() {
       editCount: inv.edit_count ?? 0,
       editSession: inv.edit_session ?? null,
       purchasedAddons: [...ADDON_KEYS] as string[],
-      assistant: !!process.env.ANTHROPIC_KEY,
+      assistant: !!process.env.ANTHROPIC_KEY && (await loadAssistantSettings()).settings.enabled,
       assistantLimit: (await loadAssistantSettings()).settings.callLimit + (inv.assistant_bonus ?? 0),
       assistantTopup: Boolean(getShopifyIds().variantAiCreditsId) && shopifyConfigured(),
       templateMusic: typeof inv.planner?.templateMusic === "string" ? inv.planner.templateMusic : null,
@@ -496,14 +496,21 @@ export async function buildApp() {
         modelsError = "Non riesco a leggere i modelli da Anthropic. Riprova tra poco.";
       }
     }
-    return { configured: !!key, settings, source, models, modelsError, efforts: EFFORTS };
+    const usage = await assistantUsage(30).catch(() => null);
+    return {
+      configured: !!key, settings, source, models, modelsError, efforts: EFFORTS, usage,
+      defaultPrompt: DEFAULT_PROMPT, capabilities: CAPABILITIES,
+      bounds: { prompt: [PROMPT_MIN, PROMPT_MAX], rounds: [ROUNDS.min, ROUNDS.max], history: [HISTORY.min, HISTORY.max] },
+    };
   });
 
   app.put("/api/admin/assistant", async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return;
     const key = process.env.ANTHROPIC_KEY;
     if (!key) return reply.code(409).send({ error: "Chiave del modello non configurata sul server" });
-    const b = (req.body ?? {}) as { model?: unknown; effort?: unknown; callLimit?: unknown };
+    // I campi assenti restano come sono: si può cambiare anche una sola impostazione.
+    const cur = (await loadAssistantSettings()).settings;
+    const b = { ...cur, ...((req.body ?? {}) as object) } as { model?: unknown; effort?: unknown; callLimit?: unknown; enabled?: unknown; prompt?: unknown; caps?: unknown; maxRounds?: unknown; history?: unknown };
     let models: ModelOption[];
     try {
       models = await listAssistantModels(key);
@@ -517,7 +524,18 @@ export async function buildApp() {
     if (!effort) return reply.code(400).send({ error: "Sforzo non valido" });
     const callLimit = Number(b.callLimit);
     if (!Number.isInteger(callLimit) || callLimit < 1 || callLimit > 500) return reply.code(400).send({ error: "Il limite deve essere un numero da 1 a 500" });
-    await saveAssistantSettings({ model, effort, callLimit });
+    if (typeof b.enabled !== "boolean") return reply.code(400).send({ error: "Stato non valido" });
+    // Prompt: vuoto o uguale all'originale = originale (null), così gli aggiornamenti del prompt di base arrivano.
+    let prompt: string | null = null;
+    if (typeof b.prompt === "string" && b.prompt.trim() && b.prompt.replace(/\r\n/g, "\n").trim() !== DEFAULT_PROMPT.trim()) {
+      prompt = b.prompt.replace(/\r\n/g, "\n").trim();
+      if (prompt.length < PROMPT_MIN || prompt.length > PROMPT_MAX) return reply.code(400).send({ error: `Il prompt deve avere da ${PROMPT_MIN} a ${PROMPT_MAX} caratteri` });
+    }
+    const maxRounds = Number(b.maxRounds);
+    if (!Number.isInteger(maxRounds) || maxRounds < ROUNDS.min || maxRounds > ROUNDS.max) return reply.code(400).send({ error: `I passi per messaggio vanno da ${ROUNDS.min} a ${ROUNDS.max}` });
+    const history = Number(b.history);
+    if (!Number.isInteger(history) || history < HISTORY.min || history > HISTORY.max) return reply.code(400).send({ error: `La memoria va da ${HISTORY.min} a ${HISTORY.max} messaggi` });
+    await saveAssistantSettings({ model, effort, callLimit, enabled: b.enabled, prompt, caps: cleanCaps({ ...cur.caps, ...(b.caps && typeof b.caps === "object" ? b.caps : {}) }), maxRounds, history });
     return { ok: true };
   });
 
