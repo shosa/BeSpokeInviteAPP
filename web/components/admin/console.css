@@ -1515,3 +1515,80 @@ h2 .dt-pro { font-size: 11px; vertical-align: 4px; }
 .media-rows .c-st { width: 120px; }
 .media-mini { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; overflow: hidden; background: var(--paper-deep); color: var(--ink-soft); }
 .media-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ═════ Impostazioni e catalogo (Shopify, Email, BeSpoke AI, File, Musica) nello stile della console ═════ */
+.ac .ac-card, .ac .fold { background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: none; }
+.ac .fold.ac-card, .ac .fold { padding: 0; overflow: hidden; }
+.ac .fold-h { margin: 0; }
+.ac .fold-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: var(--ink-soft); }
+.ac .fold.is-open .fold-btn { border-bottom: 1px solid var(--line-soft); }
+.ac .fold-title { flex: 1; font: 600 11.5px/1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.ac .fold-sum { font: 400 12px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--ink-soft); }
+.ac .fold-chev { width: 16px; height: 16px; color: var(--ink-soft); }
+.ac .fold-body { padding: 14px; display: grid; gap: 12px; }
+.ac .ac-card:not(.fold) { padding: 14px 16px; }
+.ac .ac-card h2, .ac .ac-card h3 { font: 600 15px/1.3 var(--font-ui); letter-spacing: -0.01em; margin: 0; }
+.ac .ac-kicker { margin: 0 0 4px; font: 600 11px/1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.ac .hint, .ac .ac-field small, .ac .sh-label small { font-family: var(--font-ui); font-size: 12.5px; color: var(--ink-soft); }
+.ac .ac-card > .hint, .ac .fold-body > .hint { margin: 0; }
+.ac .form-error { font-size: 12.5px; }
+.ac .link { font-family: var(--font-ui); font-size: 13px; color: var(--accent); }
+
+/* Campi */
+.ac .sh-row input, .ac .ac-field input, .ac .ac-form-grid input, .ac .ac-form-grid select, .ac .ac-search-row input,
+.ac .ac-color input:not([type="color"]), .ac .ac-test-send input, .ac .ac-tpl input {
+  height: 34px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  font: 400 13px var(--font-ui); color: var(--ink); box-shadow: none;
+}
+.ac .ac-tpl textarea, .ac .ac-form-grid textarea, .ac .ac-form-grid.one textarea { min-height: 110px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: 400 13px/1.5 var(--font-ui); color: var(--ink); }
+.ac .sh-row input:focus, .ac .ac-field input:focus, .ac .ac-form-grid input:focus, .ac .ac-form-grid select:focus, .ac .ac-tpl input:focus, .ac .ac-tpl textarea:focus, .ac .ac-test-send input:focus, .ac .ac-color input:focus {
+  outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138, 100, 39, 0.14);
+}
+.ac .ac-field > span, .ac .ac-form-grid label > span, .ac .sh-label { font: 500 12.5px var(--font-ui); color: var(--ink); }
+.ac .ac-color input[type="color"] { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); padding: 2px; }
+.ac .ac-form-actions { gap: 10px; }
+.ac .ac-toggle strong { font: 500 13px var(--font-ui); }
+.ac .ac-toggle small { font-size: 12px; }
+
+/* Shopify */
+.ac .sh-row { padding: 8px 0; }
+.ac .sh-status { padding: 12px 16px; }
+.ac .sh-status-text strong { font: 600 14px var(--font-ui); }
+.ac .sh-copy { border-radius: 8px; }
+.ac .sh-copy code, .ac .sh-secrets code { font-size: 12px; }
+
+/* Selettori a segmenti (email, file): come i filtri delle tabelle */
+.ac .ac-segment, .ac .adm-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 0; background: none; border-radius: 0; }
+.ac .ac-segment button, .ac .adm-seg button { height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: 500 12.5px var(--font-ui); color: var(--ink-soft); box-shadow: none; }
+.ac .ac-segment button:hover, .ac .adm-seg button:hover { color: var(--ink); border-color: var(--ink-soft); }
+.ac .ac-segment button.is-on, .ac .adm-seg button.is-on { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: none; }
+
+/* File: numeri, barra e schede */
+.ac .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.ac .adm-kpi { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: none; display: grid; gap: 4px; }
+.ac .adm-kpi span { font: 400 12.5px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--ink-soft); }
+.ac .adm-kpi b { font: 600 24px/1.1 var(--font-ui); letter-spacing: -0.02em; color: var(--ink); }
+.ac .adm-kpi.is-warn b { color: #92400e; }
+.ac .adm-kpi small { font-size: 12px; color: var(--ink-soft); }
+.ac .adm-stack { display: grid; gap: 14px; }
+.ac .adm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.ac .adm-toolbar .vsw { margin-left: auto; }
+.ac .adm-media { border: 1px solid var(--line); border-radius: 10px; box-shadow: none; background: #fff; }
+.ac .adm-media-bulk { border-radius: 10px; }
+.ac .adm-empty { padding: 18px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink-soft); font-size: 13px; }
+
+/* Musica */
+.mus-form { display: grid; gap: 12px; padding: 12px 14px 14px; }
+.mus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mus-file { padding: 5px 8px; height: auto; min-height: 32px; }
+.mus-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mus-ok { font-size: 12.5px; color: #166534; }
+.mus-err { font-size: 12.5px; color: #b42318; }
+.mus-table { min-width: 640px; }
+.mus-table .c-play { width: 300px; }
+.mus-table .c-play audio { width: 100%; height: 32px; display: block; }
+.mus-table .c-sw { width: 80px; }
+.mus-table .c-acts { width: 56px; text-align: right; }
+.mus-table tr.is-off td:not(.c-sw):not(.c-acts) { opacity: 0.55; }
+.mus .ev-filters { justify-content: space-between; }
+@media (max-width: 760px) { .mus-grid { grid-template-columns: minmax(0, 1fr); } .mus-table .c-play { width: 200px; } }

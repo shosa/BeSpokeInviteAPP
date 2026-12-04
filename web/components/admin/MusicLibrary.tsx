@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import type { MusicTrack } from "@inviteme/shared";
 import { Switch } from "../ui/Switch";
-import { Accordion } from "../ui/Accordion";
-import { Checkbox } from "@/components/ui/Checkbox";
 import { useT } from "@/lib/lang";
 import { askConfirm } from "./dialog";
 
@@ -13,6 +12,7 @@ export function MusicLibrary({ tracks, onChange }: { tracks: MusicTrack[]; onCha
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [rights, setRights] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [all, setAll] = useState<(MusicTrack & { created_at?: string })[]>([]);
   const load = () => fetch("/api/admin/music").then((r) => (r.ok ? r.json() : [])).then(setAll).catch(() => setAll([]));
   useEffect(() => {
@@ -50,54 +50,52 @@ export function MusicLibrary({ tracks, onChange }: { tracks: MusicTrack[]; onCha
   }
 
   return (
-    <div className="stack-lg">
-      <Accordion title={tr("Carica un brano", "Upload a track")} summary={tr("MP3, M4A o OGG, massimo 15 MB", "MP3, M4A or OGG, up to 15 MB")}>
-      <form className="stack-lg" onSubmit={upload}>
-        <p className="hint">{tr("MP3, M4A o OGG, max 15 MB.", "MP3, M4A or OGG, max 15 MB.")}</p>
-        <div className="form-grid">
-          <Field label={tr("File audio", "Audio file")}><input type="file" name="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg" required /></Field>
-          <Field label={tr("Titolo", "Title")}><input name="title" maxLength={120} required /></Field>
-          <Field label={tr("Artista", "Artist")}><input name="artist" maxLength={120} /></Field>
-          <Field label={tr("Licenza o fonte", "Licence or source")} wide><input name="license" maxLength={300} placeholder={tr("Es. licenza Epidemic Sound, acquisto del 12/03/2026", "E.g. Epidemic Sound licence, purchased 12/03/2026")} /></Field>
-        </div>
-        <Checkbox checked={rights} onChange={setRights} label={tr("Confermo di avere i diritti di questo brano per l'uso in un invito digitale.", "I confirm I hold the rights to this track for use in a digital invitation.")} />
-        <div className="actions">
-          <button type="submit" className="btn solid" disabled={busy}>{busy ? tr("Caricamento…", "Uploading…") : tr("Carica nella libreria", "Upload to the library")}</button>
-        </div>
-        {msg && <p className={msg.kind === "ok" ? "form-notice" : "form-error"} role="status">{msg.text}</p>}
-      </form>
-      </Accordion>
+    <div className="dt-page mus">
+      <div className="ev-filters">
+        <span className="dt-muted">{all.length === 1 ? tr("1 brano", "1 track") : tr(`${all.length} brani`, `${all.length} tracks`)}</span>
+        <button type="button" className="dt-btn is-primary ev-sort" onClick={() => setAdding((v) => !v)}><Plus size={14} aria-hidden="true" />{tr("Carica brano", "Upload track")}</button>
+      </div>
 
-      <div className="card table-wrap">
-        <h2>{tr("Libreria", "Library")}</h2>
-        {all.length === 0 ? (
-          <p className="hint">{tr("Nessun brano.", "No tracks.")}</p>
-        ) : (
-          <div className="admin-scroll"><table className="admin-table">
-            <thead><tr><th>{tr("Brano", "Track")}</th><th>{tr("Ascolta", "Listen")}</th><th>{tr("Licenza", "Licence")}</th><th>{tr("Visibile", "Visible")}</th><th /></tr></thead>
-            <tbody>
-              {all.map((t) => (
-                <tr key={t.id}>
-                  <td><b>{t.title}</b><small className="block-hint">{t.artist}</small></td>
-                  <td><audio controls preload="none" src={t.url} /></td>
-                  <td className="small">{t.license || "–"}</td>
-                  <td><Switch checked={t.enabled} onChange={(v) => toggle(t.id, v)} label={`${tr("Visibile", "Visible")}: ${t.title}`} /></td>
-                  <td><button type="button" className="link danger" onClick={() => remove(t.id)}>{tr("Elimina", "Delete")}</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
+      {adding && (
+        <section className="dt-card">
+          <h3 className="dt-h">{tr("Nuovo brano", "New track")}<i>MP3 · M4A · OGG · 15 MB</i></h3>
+          <form className="mus-form" onSubmit={upload}>
+            <div className="mus-grid">
+              <label className="apro-f">{tr("File audio", "Audio file")}<input className="dt-select mus-file" type="file" name="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg" required /></label>
+              <label className="apro-f">{tr("Titolo", "Title")}<input className="dt-select" name="title" maxLength={120} required /></label>
+              <label className="apro-f">{tr("Artista", "Artist")}<input className="dt-select" name="artist" maxLength={120} /></label>
+              <label className="apro-f">{tr("Licenza o fonte", "Licence or source")}<input className="dt-select" name="license" maxLength={300} placeholder={tr("Es. Epidemic Sound, 12/03/2026", "E.g. Epidemic Sound, 12/03/2026")} /></label>
+            </div>
+            <label className="cu2-check"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />{tr("Ho i diritti di questo brano", "I hold the rights to this track")}</label>
+            <div className="mus-acts">
+              <button type="submit" className="dt-btn is-primary" disabled={busy}>{busy ? tr("Caricamento…", "Uploading…") : tr("Carica", "Upload")}</button>
+              <button type="button" className="dt-btn" onClick={() => { setAdding(false); setMsg(null); }}>{tr("Chiudi", "Close")}</button>
+              {msg && <span className={msg.kind === "ok" ? "mus-ok" : "mus-err"} role="status">{msg.text}</span>}
+            </div>
+          </form>
+        </section>
+      )}
+
+      <div className="dt-card">
+        {all.length === 0 ? <p className="dt-empty">{tr("Nessun brano.", "No tracks.")}</p> : (
+          <div className="ev-scroll">
+            <table className="dt-table mus-table">
+              <thead><tr><th>{tr("Brano", "Track")}</th><th className="c-play">{tr("Ascolta", "Listen")}</th><th className="hide-sm">{tr("Licenza", "Licence")}</th><th className="c-sw">{tr("Visibile", "Visible")}</th><th className="c-acts" aria-label={tr("Azioni", "Actions")} /></tr></thead>
+              <tbody>
+                {all.map((t) => (
+                  <tr key={t.id} className={t.enabled ? "" : "is-off"}>
+                    <td><b>{t.title}</b>{t.artist ? <small>{t.artist}</small> : null}</td>
+                    <td className="c-play"><audio controls preload="none" src={t.url} /></td>
+                    <td className="hide-sm"><span className="dt-muted">{t.license || "—"}</span></td>
+                    <td className="c-sw"><Switch checked={t.enabled} onChange={(v) => toggle(t.id, v)} ariaLabel={`${tr("Visibile", "Visible")}: ${t.title}`} /></td>
+                    <td className="c-acts"><button type="button" className="dt-ico is-danger" title={tr("Elimina", "Delete")} aria-label={tr("Elimina", "Delete")} onClick={() => remove(t.id)}><Trash2 size={15} aria-hidden="true" /></button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>
-  );
-}
-
-function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <label className={wide ? "field wide" : "field"}>
-      <span>{label}</span>
-      {children}
-    </label>
   );
 }
