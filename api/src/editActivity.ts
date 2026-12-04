@@ -6,9 +6,28 @@ import { pool } from "./db";
 
 const MERGE_MINUTES = 2;
 
+// Confronto per valore: il database (jsonb) riordina le chiavi degli oggetti, quindi la configurazione salvata e quella
+// appena arrivata hanno le stesse chiavi in ordine diverso. Si confrontano con le chiavi ordinate; un campo assente,
+// null o vuoto valgono uguale (un campo nuovo aggiunto dal salvataggio non è una modifica del cliente).
+function canon(v: unknown): string {
+  return JSON.stringify(norm(v) ?? null);
+}
+function norm(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map((x) => norm(x) ?? null);
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(v).sort()) {
+      const x = norm((v as Record<string, unknown>)[k]);
+      if (x !== undefined) out[k] = x;
+    }
+    return Object.keys(out).length ? out : undefined;
+  }
+  return v === null || v === "" ? undefined : v;
+}
+
 export function changedSections(before: InviteConfig, after: InviteConfig): string[] {
   const out = new Set<string>();
-  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const same = (a: unknown, b: unknown) => canon(a) === canon(b);
   if (!same(before.event, after.event)) out.add("Dati dell'evento");
   if (before.themeId !== after.themeId) out.add("Template");
   if (before.locale !== after.locale) out.add("Lingua");
