@@ -249,7 +249,6 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
         </header>
         <div className="ac-title" hidden={detailOpen}>
           <h1>{current ? t(current.label) : ""}</h1>
-          <p>{current ? t(current.hint) : ""}</p>
         </div>
 
         <div className="ac-body" key={tab}>

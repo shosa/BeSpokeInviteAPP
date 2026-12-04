@@ -318,11 +318,10 @@ function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: str
           <h3 className="dt-h">{t("Assegna un acquisto", "Assign a purchase")}</h3>
           {u.pro ? (
             <>
-              <p className="dt-note cu2-pro-hint">{t("Questo cliente è uno studio Pro: non riceve acquisti a mano, lavora a crediti. Crediti, piano mensile e movimenti si gestiscono dalla scheda dello studio.", "This customer is a Pro studio: it doesn't get purchases by hand, it works with credits. Credits, monthly plan and activity are managed from the studio's page.")}</p>
+              <p className="dt-note cu2-pro-hint">{t("Studio Pro: lavora a crediti, si gestiscono dalla sua scheda.", "Pro studio: works with credits, managed from its page.")}</p>
               {onOpenStudio && <button type="button" className="dt-btn is-primary" onClick={() => onOpenStudio(u.id)}>{t("Apri lo studio", "Open the studio")}</button>}
             </>
           ) : (<>
-          <p className="dt-note">{t("Compare nella sua area come «da attivare». Non entra negli ordini di Shopify.", "It appears in their account as «to activate». It doesn't go into Shopify orders.")}</p>
           <div className="cu2-prod" role="radiogroup" aria-label={t("Prodotto", "Product")}>
             {PRODUCTS.map(([v, label, hint]) => (
               <button key={v} type="button" role="radio" aria-checked={product === v} className={product === v ? "is-on" : ""} onClick={() => setProduct(v)} title={hint}><b>{label}{v === "invitation" && <PackBadge items={t("Invito + planner + Save the date + album fotografico", "Invitation + planner + save the date + photo album")} />}</b><small>{hint}</small></button>

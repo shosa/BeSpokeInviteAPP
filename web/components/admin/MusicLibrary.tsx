@@ -53,7 +53,7 @@ export function MusicLibrary({ tracks, onChange }: { tracks: MusicTrack[]; onCha
     <div className="stack-lg">
       <Accordion title={tr("Carica un brano", "Upload a track")} summary={tr("MP3, M4A o OGG, massimo 15 MB", "MP3, M4A or OGG, up to 15 MB")}>
       <form className="stack-lg" onSubmit={upload}>
-        <p className="hint">{tr("MP3, M4A o OGG, massimo 15 MB. Carica solo brani di cui hai i diritti o che sono licenziati per questo uso.", "MP3, M4A or OGG, up to 15 MB. Only upload tracks you hold the rights to or that are licensed for this use.")}</p>
+        <p className="hint">{tr("MP3, M4A o OGG, max 15 MB.", "MP3, M4A or OGG, max 15 MB.")}</p>
         <div className="form-grid">
           <Field label={tr("File audio", "Audio file")}><input type="file" name="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg" required /></Field>
           <Field label={tr("Titolo", "Title")}><input name="title" maxLength={120} required /></Field>
@@ -71,7 +71,7 @@ export function MusicLibrary({ tracks, onChange }: { tracks: MusicTrack[]; onCha
       <div className="card table-wrap">
         <h2>{tr("Libreria", "Library")}</h2>
         {all.length === 0 ? (
-          <p className="hint">{tr("Nessun brano. Carica il primo sopra.", "No tracks yet. Upload the first one above.")}</p>
+          <p className="hint">{tr("Nessun brano.", "No tracks.")}</p>
         ) : (
           <div className="admin-scroll"><table className="admin-table">
             <thead><tr><th>{tr("Brano", "Track")}</th><th>{tr("Ascolta", "Listen")}</th><th>{tr("Licenza", "Licence")}</th><th>{tr("Visibile", "Visible")}</th><th /></tr></thead>

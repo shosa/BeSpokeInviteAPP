@@ -92,7 +92,7 @@ export function AdminMail() {
           <p className="hint">
             {live
               ? t(`Le email partono da ${data.fromPreview}.`, `Emails are sent from ${data.fromPreview}.`)
-              : t("Le email vengono solo registrate. Per inviarle davvero, aggiungi RESEND_API_KEY nel file .env del server e ricrea il container api.", "Emails are only recorded. To actually send them, add RESEND_API_KEY to the server's .env file and recreate the api container.")}
+              : t("Manca RESEND_API_KEY nel .env del server.", "RESEND_API_KEY missing in the server's .env.")}
           </p>
         </div>
         {data.lastResult && (
@@ -144,7 +144,6 @@ export function AdminMail() {
           </label>
           <Toggle label={t("Avviso al cliente per ogni risposta", "Notify the customer of every reply")} hint={t("Il cliente riceve un'email quando un ospite risponde.", "The customer gets an email when a guest replies.")} checked={draft.notifyRsvp} onChange={(v) => set({ notifyRsvp: v })} />
           <Toggle label={t("Conferma al cliente dopo il pagamento", "Confirm to the customer after payment")} hint={t("Mail di ringraziamento con il link dell'invito attivo.", "Thank-you email with the live invitation link.")} checked={draft.orderConfirm} onChange={(v) => set({ orderConfirm: v })} />
-          <p className="hint">{t("Le modifiche agli interruttori valgono dopo il salvataggio.", "Switch changes take effect after saving.")}</p>
         </div>
         </Fold>
       </div>
@@ -152,7 +151,6 @@ export function AdminMail() {
       <Fold className="ac-card" title={t("Email di prova", "Test email")}>
       <div className="ac-test-send">
         <div>
-          <p className="hint">{t("Manda una email di prova per verificare mittente e configurazione.", "Send a test email to check the sender and setup.")}</p>
         </div>
         <div className="ac-search-row">
           <input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={t("la-tua@email.it", "you@email.com")} aria-label={t("Indirizzo per la prova", "Test address")} />
@@ -253,7 +251,6 @@ function TemplateEditor({ templates, accent, onSaved }: { templates: TemplateInf
         <button type="button" className={mailLang === "it" ? "is-on" : ""} onClick={() => setMailLang("it")}>{t("Italiano", "Italian")}</button>
         <button type="button" className={mailLang === "en" ? "is-on" : ""} onClick={() => setMailLang("en")}>{t("Inglese", "English")}</button>
       </nav>
-      <p className="hint">{t("Ogni email parte nella lingua di chi la riceve: quella del sito, dell'invito o del negozio.", "Each email is sent in the recipient's language: the site's, the invitation's or the shop's.")}</p>
       <div className="ac-tpl-grid">
         <div className="ac-form-grid one">
           {FIELDS.map((f) => (

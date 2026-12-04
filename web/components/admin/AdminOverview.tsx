@@ -78,7 +78,7 @@ export function AdminOverview({ go }: { go: Go }) {
       <div className="ov2-row">
         <section className="dt-card ov2-card">
           <h2>{t("Dall'acquisto all'evento", "From purchase to event")}</h2>
-          <p className="dt-note">{t(`Dove si fermano i clienti, ultimi ${period}.`, `Where customers stop, last ${period}.`)}</p>
+          <p className="dt-note">{t(`Ultimi ${period}`, `Last ${period}`)}</p>
           <ul className="ov2-funnel">
             {d.funnel.map((f, i) => (
               <li key={f.label}>

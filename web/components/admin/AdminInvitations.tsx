@@ -313,7 +313,7 @@ function InvitationPage({ id, std, go, onBack, onChanged }: { id: string; std: b
       <section className="dt-card dt-danger">
         <h3 className="dt-h">{t("Elimina", "Delete")}</h3>
         <div className="ordp-body">
-          <p className="dt-note">{t("Rimuove l'invito, le risposte e le foto che nessun altro invito usa. Gli ordini restano nel registro. Non si annulla.", "Removes the invitation, the replies and photos no other invitation uses. Orders stay in the log. This can't be undone.")}</p>
+          <p className="dt-note">{t("Invito, risposte e foto non usate altrove. Gli ordini restano.", "Invitation, replies and photos not used elsewhere. Orders stay.")}</p>
           <label className="dt-confirm">{t("Scrivi", "Type")} <code>{d.slug}</code> {t("per confermare", "to confirm")}<input className="dt-select" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
           <button type="button" className="dt-btn is-danger" disabled={busy || confirm !== d.slug} onClick={remove}><Trash2 size={14} aria-hidden="true" />{t("Elimina definitivamente", "Delete permanently")}</button>
         </div>

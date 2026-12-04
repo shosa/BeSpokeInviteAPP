@@ -86,7 +86,7 @@ export function AdminPro({ openId, onOpen, go }: { openId?: string; onOpen: (id:
         {list && list.length === 0 ? (
           <div className="dt-empty apro-empty2">
             <b>{t("Nessuno studio Pro", "No Pro studios")}</b>
-            <span>{t("Aggiungi un wedding planner con la sua email: avrà un'area per gestire clienti, inviti, Save the date, planner e album con i crediti che gli assegni.", "Add a wedding planner by email: they get an area to manage clients, invitations, save the dates, planners and albums with the credits you assign.")}</span>
+            
           </div>
         ) : list && shown.length === 0 ? <p className="dt-empty">{t("Nessuno studio con questi filtri.", "No studios match these filters.")}</p> : list && (
           <div className="ev-scroll">
@@ -127,7 +127,6 @@ export function AdminPro({ openId, onOpen, go }: { openId?: string; onOpen: (id:
               <h2 id="apro-new">{t("Aggiungi studio", "Add studio")}</h2>
               <button type="button" className="dt-x" aria-label={t("Chiudi", "Close")} onClick={() => setAdding(false)}><X size={16} aria-hidden="true" /></button>
             </header>
-            <p className="dt-note">{t("L'email diventa l'accesso dello studio: se esiste già un cliente con questa email, diventa uno studio.", "The email becomes the studio's login: if a customer with this email exists, it becomes a studio.")}</p>
             <label className="apro-f">{t("Nome dello studio", "Studio name")}<input className="dt-select" value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} placeholder="Lucia Marchetti Events" maxLength={120} required autoFocus /></label>
             <label className="apro-f">Email<input className="dt-select" type="email" value={nw.email} onChange={(e) => setNw({ ...nw, email: e.target.value })} placeholder="studio@email.it" maxLength={200} required /></label>
             <label className="cu2-check"><input type="checkbox" checked={nw.notify} onChange={(e) => setNw({ ...nw, notify: e.target.checked })} />{t("Manda subito il link di accesso", "Send the access link now")}</label>
@@ -191,8 +190,8 @@ function StudioPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void
   const typeName = (x: string) => { const e = EVENT_TYPES.find((y) => y.id === x); return e ? (en ? e.labelEn : e.label) : x; };
   const planOn = s.plan.invitations + s.plan.planners > 0;
   const CREDITS: { key: "invitations" | "planners"; label: string; hint: string }[] = [
-    { key: "invitations", label: t("Crediti invito", "Invitation credits"), hint: t("Ognuno crea invito, Save the date e album di un cliente", "Each creates a client's invitation, save the date and album") },
-    { key: "planners", label: t("Crediti planner", "Planner credits"), hint: t("Ognuno crea il planner di un cliente", "Each creates a client's planner") },
+    { key: "invitations", label: t("Crediti invito", "Invitation credits"), hint: t("invito + Save the date + album", "invitation + save the date + album") },
+    { key: "planners", label: t("Crediti planner", "Planner credits"), hint: "" },
   ];
 
   return (
@@ -209,7 +208,7 @@ function StudioPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void
         <div className="evp-id">
           <span className="evp-kicker">{t("Studio Pro", "Pro studio")} · {s.email}{s.createdAt ? ` · ${t(`dal ${fmtDate(s.createdAt)}`, `since ${fmtDate(s.createdAt)}`)}` : ""}</span>
           <h2>{s.name}</h2>
-          <span className="apro-state"><Switch checked={s.active} onChange={setActive} label={s.active ? t("Attivo: crea clienti e usa i crediti", "Active: creates clients and uses credits") : t("Sospeso: vede i suoi clienti ma non crea niente", "Suspended: sees its clients but can't create anything")} /></span>
+          <span className="apro-state"><Switch checked={s.active} onChange={setActive} label={s.active ? t("Attivo", "Active") : t("Sospeso", "Suspended")} /></span>
         </div>
         <dl className="evp-stats">
           <div><dt>{t("Crediti invito", "Invitation credits")}</dt><dd>{s.credits.invitations}</dd></div>
@@ -234,7 +233,7 @@ function StudioPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void
                   </div>
                 </div>
               ))}
-              <label className="apro-f">{t("Motivo (facoltativo, finisce nei movimenti)", "Reason (optional, shown in the activity)")}<input className="dt-select" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("Es. pagamento di novembre", "E.g. November payment")} maxLength={160} /></label>
+              <label className="apro-f">{t("Motivo (facoltativo)", "Reason (optional)")}<input className="dt-select" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("Es. pagamento di novembre", "E.g. November payment")} maxLength={160} /></label>
             </div>
           </section>
 
@@ -250,7 +249,7 @@ function StudioPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void
                 <button type="button" role="radio" aria-checked={!plan.rollover} className={!plan.rollover ? "is-on" : ""} onClick={() => setPlan({ ...plan, rollover: false })}>{t("Si perdono al rinnovo", "Expire at renewal")}</button>
                 <button type="button" role="radio" aria-checked={plan.rollover} className={plan.rollover ? "is-on" : ""} onClick={() => setPlan({ ...plan, rollover: true })}>{t("Si accumulano", "Carry over")}</button>
               </div>
-              <p className="dt-note">{s.nextRenewal && planOn ? t(`Prossimo rinnovo: ${fmtDate(s.nextRenewal)} · +${s.plan.invitations} inviti, +${s.plan.planners} planner`, `Next renewal: ${fmtDate(s.nextRenewal)} · +${s.plan.invitations} invitations, +${s.plan.planners} planners`) : t("Con 0 e 0 i crediti si assegnano solo a mano. Il giorno va da 1 a 28.", "With 0 and 0 credits are assigned by hand only. The day goes from 1 to 28.")}</p>
+              <p className="dt-note">{s.nextRenewal && planOn ? t(`Prossimo rinnovo: ${fmtDate(s.nextRenewal)} · +${s.plan.invitations} inviti, +${s.plan.planners} planner`, `Next renewal: ${fmtDate(s.nextRenewal)} · +${s.plan.invitations} invitations, +${s.plan.planners} planners`) : t("Nessun piano: crediti solo a mano.", "No plan: manual credits only.")}</p>
               <button type="submit" className="dt-btn is-primary" disabled={busy}>{t("Salva piano", "Save plan")}</button>
             </form>
           </section>
@@ -258,7 +257,7 @@ function StudioPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void
           <section className="dt-card dt-danger">
             <h3 className="dt-h">{t("Elimina studio", "Delete studio")}</h3>
             <div className="apro-plan">
-              <p className="dt-note">{t(`Vanno via lo studio, i suoi ${s.clientRows.length} clienti, gli accessi dati alle coppie, i movimenti dei crediti e gli acquisti non ancora attivati. L'account ${s.email} resta, come cliente normale.`, `The studio, its ${s.clientRows.length} clients, couple access, credit activity and unactivated purchases are removed. The ${s.email} account stays, as a normal customer.`)}</p>
+              <p className="dt-note">{t(`Studio, ${s.clientRows.length} clienti, accessi, movimenti e acquisti non attivati. L'account resta.`, `Studio, ${s.clientRows.length} clients, access, activity and unactivated purchases. The account stays.`)}</p>
               <div className="alb-adm-choice" role="radiogroup" aria-label={t("Prodotti dei clienti", "Client products")}>
                 <label><input type="radio" name="apro-products" checked={products === "keep"} onChange={() => setProducts("keep")} />{t("Lascia inviti, Save the date, planner e album già creati nell'account dello studio", "Keep invitations, save the dates, planners and albums already created in the studio's account")}</label>
                 <label><input type="radio" name="apro-products" checked={products === "remove"} onChange={() => setProducts("remove")} />{t("Elimina anche quelli, con risposte e foto", "Delete those too, with replies and photos")}</label>

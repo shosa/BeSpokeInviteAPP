@@ -73,8 +73,11 @@ export function AdminAgent() {
   const rows: { key: string; who: "me" | "ai" | "tool"; text: string }[] = [];
   messages.forEach((m, i) => {
     if (typeof m.content === "string") { if (m.role === "user") rows.push({ key: `${i}`, who: "me", text: m.content }); return; }
+    // I testi che l'assistente scrive insieme a una consultazione sono suoi appunti di lavoro («lo codifico»,
+    // «nessun prodotto creato…»): non si mostrano, conta la risposta finale.
+    const working = m.role === "assistant" && m.content.some((b) => b.type === "tool_use");
     m.content.forEach((b, j) => {
-      if (b.type === "text" && b.text?.trim()) rows.push({ key: `${i}-${j}`, who: m.role === "user" ? "me" : "ai", text: b.text });
+      if (b.type === "text" && b.text?.trim() && !working) rows.push({ key: `${i}-${j}`, who: m.role === "user" ? "me" : "ai", text: b.text });
       if (b.type === "tool_use") rows.push({ key: `${i}-${j}`, who: "tool", text: toolLabel(b, en) });
     });
   });

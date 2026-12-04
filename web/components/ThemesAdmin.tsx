@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { askConfirm } from "./admin/dialog";
 import { EVENT_TYPES, categoryEventType, type Catalog, type EventType, type TemplateCategory } from "@inviteme/shared";
 import { LibraryIcon, PlannerIconPicker } from "./planner/PlannerIcon";
-import { Fold } from "./admin/Fold";
+import { ViewSwitch, useViewMode } from "./admin/ViewSwitch";
+import { Eye, Trash2, Upload } from "lucide-react";
 import { Switch } from "./ui/Switch";
 import { useLang } from "@/lib/lang";
 import { themeCopy } from "@/lib/catalogCopy";
@@ -27,6 +28,7 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
   const [notice, setNotice] = useState<string | null>(null);
   const [usage, setUsage] = useState<Record<string, number>>({});
   const [view, setView] = useState<"tutti" | "scelti" | "mai" | "off" | "premium">("tutti");
+  const [mode, setMode] = useViewMode(kind === "savethedate" ? "template-std" : "template");
   const [cat, setCat] = useState<string>(""); // filtro per categoria: "" tutte, "-" senza categoria
   useEffect(() => {
     fetch("/api/admin/themes/usage").then((r) => (r.ok ? r.json() : {})).then(setUsage).catch(() => setUsage({}));
@@ -98,7 +100,7 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
       setNotice(
         data.replaced
           ? t(`Template «${data.name}» sostituito.`, `Template «${data.name}» replaced.`)
-          : t(`Template «${data.name}» caricato. È disattivato: controlla l'anteprima e poi attivalo.`, `Template «${data.name}» uploaded. It's disabled: check the preview, then enable it.`),
+          : t(`Template «${data.name}» caricato (disattivato).`, `Template «${data.name}» uploaded (disabled).`),
       );
       if (data.warnings?.length) setProblem({ title: t("Caricato, con qualche avviso", "Uploaded, with some warnings"), details: data.warnings });
       onChanged();
@@ -112,26 +114,17 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
 
   return (
     <>
-      <Fold className="tpl-upload-fold" title={kind === "savethedate" ? t("Carica un template Save the date", "Upload a save the date template") : t("Carica un template", "Upload a template")} summary="ZIP">
-      <section className="tpl-upload">
-        <div>
-          <p className="hint">{kind === "savethedate"
-            ? t("Uno ZIP con la cartella del template: theme.json con \"kind\": \"savethedate\", theme.css, assets/ e blocks/savethedate.html. Viene controllato prima di essere installato. Formato: docs/SAVE-THE-DATE.md, «Esportare il template per la console».", "A ZIP with the template folder: theme.json with \"kind\": \"savethedate\", theme.css, assets/ and blocks/savethedate.html. It's checked before being installed. Format: docs/SAVE-THE-DATE.md, «Esportare il template per la console».")
-            : t("Uno ZIP con la cartella del tema: theme.json, theme.css, assets/ e, se servono, blocks/. Il tema viene controllato prima di essere installato in themes/. Formato: docs/TEMI.md, «Esportare lo stile per la console».", "A ZIP with the style folder: theme.json, theme.css, assets/ and, if needed, blocks/. The style is checked before being installed in themes/. Format: docs/TEMI.md, «Esportare lo stile per la console».")}</p>
-        </div>
-        <label className={`btn solid${busy ? " is-busy" : ""}`} aria-disabled={busy}>
-          {busy ? t("Controllo e installo…", "Checking and installing…") : t("Scegli lo ZIP", "Choose the ZIP")}
-          <input ref={input} type="file" accept=".zip,application/zip" disabled={busy} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-        </label>
-        {notice && <p className="form-notice" role="status">{notice}</p>}
-        {problem && (
-          <div className="tpl-upload-errors" role="alert">
-            <strong>{problem.title}</strong>
-            {problem.details.length > 0 && <ul>{problem.details.map((d) => <li key={d}>{d}</li>)}</ul>}
-          </div>
-        )}
-      </section>
-      </Fold>
+      {(notice || problem) && (
+        <section className="tpl-upload" aria-live="polite">
+          {notice && <p className="form-notice" role="status">{notice}</p>}
+          {problem && (
+            <div className="tpl-upload-errors" role="alert">
+              <strong>{problem.title}</strong>
+              {problem.details.length > 0 && <ul>{problem.details.map((d) => <li key={d}>{d}</li>)}</ul>}
+            </div>
+          )}
+        </section>
+      )}
 
       <CategoryManager categories={catalog.categories} counts={Object.fromEntries(catalog.categories.map((c) => [c.id, catalog.themes.filter((x) => x.categories.includes(c.id)).length]))} onSaved={onChanged} />
 
@@ -144,12 +137,71 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
         ))}
       </div>
 
-      <div className="tpl-filters" role="group" aria-label={t("Filtri", "Filters")}>
+      <div className="tpl-bar">
+        <div className="tpl-filters" role="group" aria-label={t("Filtri", "Filters")}>
         {([["tutti", t("Tutti", "All"), catalog.themes.length], ["scelti", t("Scelti dai clienti", "Chosen by customers"), catalog.themes.length - never], ["mai", t("Mai scelti", "Never chosen"), never], ["off", t("Disattivati", "Disabled"), off], ["premium", "Premium", premiumCount]] as const).map(([v, label, n]) => (
           <button key={v} type="button" className={view === v ? "is-on" : ""} aria-pressed={view === v} onClick={() => setView(v)}>{label}<b>{n}</b></button>
         ))}
+        </div>
+        <div className="tpl-bar-tools">
+          <ViewSwitch mode={mode} onChange={setMode} />
+          <label className={`dt-btn is-primary tpl-zip${busy ? " is-busy" : ""}`} aria-disabled={busy}>
+            <Upload size={14} aria-hidden="true" />{busy ? t("Installo…", "Installing…") : t("Carica ZIP", "Upload ZIP")}
+            <input ref={input} type="file" accept=".zip,application/zip" disabled={busy} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
+          </label>
+        </div>
       </div>
 
+      {mode === "rows" ? (
+        <div className="dt-card">
+          <div className="ev-scroll">
+            <table className="dt-table tpl-rows">
+              <thead>
+                <tr>
+                  <th className="c-thumb" aria-label={t("Anteprima", "Preview")} />
+                  <th>{t("Template", "Template")}</th>
+                  <th className="c-num">{t("Inviti", "Invitations")}</th>
+                  <th className="hide-sm">{t("Categorie", "Categories")}</th>
+                  <th className="hide-md">{t("Caratteristiche", "Features")}</th>
+                  <th className="c-sw">{t("Attivo", "Active")}</th>
+                  <th className="c-sw">Premium</th>
+                  <th className="c-acts" aria-label={t("Azioni", "Actions")} />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((th) => {
+                  const m = th.manifest;
+                  return (
+                    <tr key={m.id} className={th.enabled ? "" : "is-off"}>
+                      <td className="c-thumb"><span className="tpl-mini" style={{ background: m.themeColor }}>{m.kind === "savethedate" ? null : m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" />}</span></td>
+                      <td><b>{themeCopy(m, lang)}</b><small>{m.id}</small></td>
+                      <td className="c-num">{usage[m.id] ?? 0}</td>
+                      <td className="hide-sm">
+                        <details className="tpl-cats-wrap is-row">
+                          <summary>{th.categories.length ? catalog.categories.filter((c) => th.categories.includes(c.id)).map((c) => (lang === "en" ? c.nameEn : c.name)).join(", ") : t("nessuna", "none")}</summary>
+                          <div className="tpl-cats" role="group" aria-label={t("Categorie", "Categories")}>
+                            {catalog.categories.map((c) => {
+                              const on = th.categories.includes(c.id);
+                              return <button key={c.id} type="button" className={`tpl-cat${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => toggleCategory(m.id, th.categories, c.id)}><LibraryIcon icon={c.icon} size={14} /><span>{lang === "en" ? c.nameEn : c.name}</span></button>;
+                            })}
+                          </div>
+                        </details>
+                      </td>
+                      <td className="hide-md"><span className="tpl-tags is-row">{m.kind === "savethedate" && <span>Save the date</span>}{m.envelope && <span>{t("Busta-video", "Video envelope")}</span>}{m.backgroundVideo && <span>{t("Video di sfondo", "Background video")}</span>}</span></td>
+                      <td className="c-sw"><Switch checked={th.enabled} onChange={(v) => setEnabled(m.id, v)} label="" ariaLabel={t("Attivo", "Active")} /></td>
+                      <td className="c-sw"><Switch checked={th.premium} onChange={(v) => setPremium(m.id, v)} label="" ariaLabel={t("Template Premium: escluso dall'invito base", "Premium template: not in the basic invitation")} /></td>
+                      <td className="c-acts">
+                        <a className="dt-ico" href={`/api/themes/${m.id}/anteprima`} target="_blank" rel="noreferrer" title={t("Anteprima", "Preview")} aria-label={t("Anteprima", "Preview")}><Eye size={15} aria-hidden="true" /></a>
+                        <button type="button" className="dt-ico is-danger" title={t("Elimina", "Delete")} aria-label={t("Elimina", "Delete")} onClick={() => remove(m.id, themeCopy(m, lang))}><Trash2 size={15} aria-hidden="true" /></button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
       <div className="tpl-admin-grid">
         {shown.map((th) => {
           const m = th.manifest;
@@ -187,6 +239,7 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
           );
         })}
       </div>
+      )}
     </>
   );
 }
@@ -238,7 +291,6 @@ function CategoryManager({ categories, counts, onSaved }: { categories: Template
       <div className="tpl-catman-head">
         <div>
           <h3 id="tpl-catman-t">{t("Categorie", "Categories")}</h3>
-          <p className="hint">{t("Guidano la scelta del template per i clienti. Ogni template può stare in più categorie: si assegnano dalle schede dei template.", "They guide customers when choosing a template. A template can be in several categories: assign them from the template cards.")}</p>
         </div>
         <button type="button" className="demo-close" aria-label={t("Chiudi", "Close")} onClick={closeEditor}>×</button>
       </div>
@@ -261,7 +313,7 @@ function CategoryManager({ categories, counts, onSaved }: { categories: Template
               <button type="button" className="link tpl-catman-del" onClick={async () => { if (!r.id || await askConfirm({ title: t(`Eliminare la categoria «${r.name}»?`, `Delete the category «${r.nameEn || r.name}»?`), message: t("I template restano, perdono solo questa categoria. Diventa definitivo quando salvi le categorie.", "Templates stay, they only lose this category. It becomes final when you save the categories."), confirmLabel: t("Elimina", "Delete"), danger: true })) setRows((l) => l.filter((x) => x.key !== r.key)); }}>{t("Elimina", "Delete")}</button>
             </div>
             <label className="tpl-catman-kind">
-              <span>{t("Esempi nelle anteprime come", "Previews show examples of a")}</span>
+              <span>{t("Esempi come", "Examples as")}</span>
               <select value={r.eventType ?? ""} onChange={(e) => set(r.key, { eventType: (e.target.value || undefined) as EventType | undefined })}>
                 <option value="">{(() => { const g = categoryEventType({ id: r.id, name: r.name }); const x = EVENT_TYPES.find((e) => e.id === g); return x ? t(`Automatico: ${x.label}`, `Automatic: ${x.labelEn}`) : t("Automatico: matrimonio", "Automatic: wedding"); })()}</option>
                 {EVENT_TYPES.map((x) => <option key={x.id} value={x.id}>{lang === "en" ? x.labelEn : x.label}</option>)}
@@ -270,7 +322,7 @@ function CategoryManager({ categories, counts, onSaved }: { categories: Template
             {iconFor === r.key && <PlannerIconPicker value={r.icon} lang={lang === "en" ? "en" : "it"} label={t("Icona della categoria", "Category icon")} onChange={(icon) => set(r.key, { icon })} />}
           </li>
         ))}
-        {rows.length === 0 && <li className="hint">{t("Nessuna categoria: i clienti vedono tutti i template insieme.", "No categories: customers see all templates together.")}</li>}
+        {rows.length === 0 && <li className="hint">{t("Nessuna categoria", "No categories")}</li>}
       </ul>
       {dirty && <p className="hint tpl-catman-dirty">{t("Modifiche non salvate", "Unsaved changes")}</p>}
     </section>

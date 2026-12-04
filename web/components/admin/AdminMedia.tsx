@@ -6,6 +6,7 @@ import { BookOpen, CheckSquare, Film, Globe, Mail, Music, PencilLine, Square, Tr
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
 import type { Go } from "./types";
+import { ViewSwitch, useViewMode } from "./ViewSwitch";
 
 // File caricati dai clienti: dove è usato ognuno (invito online o in bozza, planner, libreria), quali sono orfani,
 // eliminazione di uno, di quelli scelti o di tutti gli orfani. Il server ricontrolla l'uso prima di eliminare.
@@ -26,6 +27,7 @@ export function AdminMedia({ go }: { go?: Go }) {
   const t = (it: string, eng: string) => (en ? eng : it);
   const [data, setData] = useState<Listing | null>(null);
   const [filter, setFilter] = useState<Filter>("tutti");
+  const [mode, setMode] = useViewMode("file");
   const [busy, setBusy] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [confirming, setConfirming] = useState(false);
@@ -108,11 +110,6 @@ export function AdminMedia({ go }: { go?: Go }) {
         <div className="adm-kpi"><span>{t("Recenti", "Recent")}</span><b>{recent}</b><small>{t("orfani di meno di 24 h", "orphans under 24 h")}</small></div>
       </div>
 
-      <div className="adm-media-help">
-        <p><b>{t("In uso", "In use")}</b> — {t("lo usa un invito (online o in bozza), un planner o la libreria musicale. Non si può eliminare.", "used by an invitation (live or draft), a planner or the music library. It can't be deleted.")}</p>
-        <p><b>{t("Eliminabile", "Deletable")}</b> — {t("nessuno lo usa più da oltre 24 ore: di solito una foto sostituita, un caricamento abbandonato o una foto della ricerca non usata. Si può eliminare senza conseguenze.", "nobody has used it for over 24 hours: usually a replaced photo, an abandoned upload or an unused search photo. Safe to delete.")}</p>
-        <p><b>{t("Recente", "Recent")}</b> — {t("orfano da meno di 24 ore: può essere un caricamento in corso, si lascia stare.", "orphan for less than 24 hours: it may be an upload in progress, leave it.")}</p>
-      </div>
 
       <div className="adm-toolbar">
         <div className="adm-seg" role="group" aria-label={t("Filtro file", "File filter")}>
@@ -120,6 +117,7 @@ export function AdminMedia({ go }: { go?: Go }) {
             <button key={v} type="button" className={filter === v ? "is-on" : ""} aria-pressed={filter === v} onClick={() => { setFilter(v); setConfirming(false); }}>{t(label, eng)} · {n}</button>
           ))}
         </div>
+        <ViewSwitch mode={mode} onChange={setMode} />
         {shownDeletable.length > 0 && (
           <button type="button" className="btn outline small adm-media-pickall" disabled={busy !== null} onClick={toggleAllShown}>
             {allShownPicked ? <CheckSquare size={15} aria-hidden="true" /> : <Square size={15} aria-hidden="true" />}
@@ -140,6 +138,44 @@ export function AdminMedia({ go }: { go?: Go }) {
         </div>
       )}
 
+      {mode === "rows" ? (
+        <div className="dt-card">
+          {shown.length === 0 ? <p className="dt-empty">{t("Nessun file in questa vista.", "No files in this view.")}</p> : (
+          <div className="ev-scroll">
+            <table className="dt-table media-rows">
+              <thead>
+                <tr>
+                  <th className="c-sel" aria-label={t("Seleziona", "Select")} />
+                  <th className="c-thumb" aria-label={t("Anteprima", "Preview")} />
+                  <th>{t("File", "File")}</th>
+                  <th className="c-num">{t("Peso", "Size")}</th>
+                  <th className="c-st">{t("Stato", "Status")}</th>
+                  <th className="hide-sm">{t("Usato da", "Used by")}</th>
+                  <th className="c-acts" aria-label={t("Azioni", "Actions")} />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((f) => {
+                  const state = !f.orphan ? "uso" : f.deletable ? "eliminabile" : "recente";
+                  const u = f.uses[0];
+                  return (
+                    <tr key={f.name} className={picked.has(f.name) ? "is-on" : ""}>
+                      <td className="c-sel">{f.deletable && <input type="checkbox" checked={picked.has(f.name)} onChange={() => toggle(f.name)} aria-label={t(`Seleziona ${f.name}`, `Select ${f.name}`)} />}</td>
+                      <td className="c-thumb"><a className="media-mini" href={`/api/media/${f.name}`} target="_blank" rel="noreferrer" aria-label={t("Apri il file", "Open the file")}>{f.kind === "foto" ? <img src={`/api/media/${f.name}`} alt="" loading="lazy" /> : f.kind === "video" ? <Film size={16} aria-hidden="true" /> : <Music size={16} aria-hidden="true" />}</a></td>
+                      <td><CopyId value={f.name} keep={8} /><small>{en ? KIND_EN[f.kind] ?? f.kind : f.kind} · {ago(f.ageHours, en)}</small></td>
+                      <td className="c-num">{mb(f.bytes)}</td>
+                      <td className="c-st"><span className={`dt-st is-${state === "uso" ? "yes" : state === "eliminabile" ? "draft" : "muted"}`}>{state === "uso" ? t("In uso", "In use") : state === "eliminabile" ? t("Eliminabile", "Deletable") : t("Recente", "Recent")}</span></td>
+                      <td className="hide-sm">{u ? (u.kind === "invito" ? <button type="button" className="dt-link" onClick={() => go?.("inviti", { invitationId: u.id })}>{u.title}</button> : u.kind === "planner" ? <a className="dt-link" href={`/admin/planner/${u.id}`}>{u.title}</a> : <span>{t("Libreria", "Library")}: {u.title}</span>) : <span className="dt-muted">—</span>}{f.useCount > 1 && <small>+{f.useCount - 1}</small>}</td>
+                      <td className="c-acts">{f.orphan && <button type="button" className="dt-ico is-danger" disabled={busy !== null} onClick={() => removeOne(f.name)} title={t("Elimina", "Delete")} aria-label={t("Elimina", "Delete")}><Trash2 size={15} aria-hidden="true" /></button>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          )}
+        </div>
+      ) : (
       <div className="adm-media-grid">
         {shown.map((f) => {
           const state = !f.orphan ? "uso" : f.deletable ? "eliminabile" : "recente";
@@ -193,6 +229,7 @@ export function AdminMedia({ go }: { go?: Go }) {
         })}
         {shown.length === 0 && <p className="adm-empty">{t("Nessun file in questa vista.", "No files in this view.")}</p>}
       </div>
+      )}
     </div>
   );
 }

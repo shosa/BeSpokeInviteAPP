@@ -61,7 +61,7 @@ export function AdminAssistant() {
       <p className="hint">
         {data.configured
           ? `${t("Modello attivo", "Active model")}: ${data.settings.model}, ${SOURCE_LABEL[lang][data.source]}.`
-          : t("Assistente spento: manca la chiave del modello (ANTHROPIC_KEY) sul server. Il pannello non si mostra nell'editor.", "Assistant off: the model key (ANTHROPIC_KEY) is missing on the server. The panel isn't shown in the editor.")}
+          : t("Spento: manca ANTHROPIC_KEY sul server.", "Off: ANTHROPIC_KEY missing on the server.")}
       </p>
 
       {data.modelsError && <p className="hint">{data.modelsError}</p>}

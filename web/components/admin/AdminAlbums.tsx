@@ -207,7 +207,7 @@ function AlbumPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void 
           {photos.length === 0 ? <p className="dt-empty">{t("Nessuna foto caricata.", "No photos uploaded.")}</p> : (
             <>
               <div className="alb-adm-bar">
-                <span className="dt-note">{sel.size ? t(`${sel.size} selezionate`, `${sel.size} selected`) : t("Tocca le foto per selezionarle", "Tap photos to select them")}</span>
+                <span className="dt-note">{sel.size ? t(`${sel.size} selezionate`, `${sel.size} selected`) : ""}</span>
                 {sel.size > 0 && <button type="button" className="dt-btn" onClick={() => setSel(new Set())}>{t("Deseleziona", "Clear")}</button>}
                 <button type="button" className="dt-btn is-danger" disabled={busy || !sel.size} onClick={deletePhotos}><Trash2 size={14} aria-hidden="true" />{t("Elimina selezionate", "Delete selected")}</button>
               </div>
@@ -233,10 +233,7 @@ function AlbumPage({ id, go, onBack }: { id: string; go: Go; onBack: () => void 
       <section className="dt-card dt-danger">
         <h3 className="dt-h">{t("Elimina l'album", "Delete the album")}</h3>
         <div className="ordp-body">
-          <p className="dt-note">{t(
-            `Rimuove l'album, le sue ${d.stats.photos} foto (anche i file) e la pagina degli ospiti: il QR stampato smette di funzionare. Non si annulla.`,
-            `Removes the album, its ${d.stats.photos} photos (files included) and the guest page: the printed QR stops working. This can't be undone.`,
-          )}</p>
+          <p className="dt-note">{t(`Album, ${d.stats.photos} foto e pagina ospiti (il QR smette di funzionare).`, `Album, ${d.stats.photos} photos and guest page (the QR stops working).`)}</p>
           {d.orders.length > 0 && (
             <div className="alb-adm-choice" role="radiogroup" aria-label={t("Acquisto", "Purchase")}>
               <label><input type="radio" name="purchase" checked={purchase === "keep"} onChange={() => setPurchase("keep")} /> {t("Lascia l'acquisto: il cliente potrà attivare di nuovo l'album", "Keep the purchase: the customer can activate the album again")}</label>

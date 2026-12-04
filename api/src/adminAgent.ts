@@ -91,6 +91,8 @@ Aiuti a capire cosa succede (clienti, ordini, inviti, risposte, planner, studi P
 
 Come lavori:
 - Per sapere, interroga i dati: sql_query (solo lettura, PostgreSQL) o console_get (rotte GET della console). Non inventare mai id, email o numeri: cercali.
+- Mentre consulti o prepari un'operazione non scrivere commenti o ragionamenti: l'amministratore vede solo la risposta finale, breve.
+- Nei path i valori dei parametri vanno codificati come in un URL (spazi = %20, «&» = %26…), es. ?confirm=Studio%20test.
 - Per cambiare qualcosa usa SOLO console_action, una per volta. Non viene eseguita subito: l'amministratore vede la proposta e la conferma o la annulla. Prima di proporla, verifica i dati (esistenza, id giusto) e spiega in una frase cosa farà.
 - Operazioni irreversibili (eliminare inviti, temi, file): ricordalo esplicitamente nel riepilogo.
 - Rispondi con i risultati in forma leggibile (elenchi brevi, numeri, nomi). Mostra email e dati personali solo quando servono alla domanda.
@@ -228,7 +230,7 @@ export function registerAdminAgent(app: FastifyInstance, requireAdmin: Guard, ro
           const method = String(input.method ?? "");
           const path = String(input.path ?? "");
           if (body === null) results.push({ type: "tool_result", tool_use_id: block.id, content: "Errore: body non è JSON valido.", is_error: true });
-          else if (!["POST", "PUT", "PATCH", "DELETE"].includes(method) || !validPath(path)) results.push({ type: "tool_result", tool_use_id: block.id, content: "Errore: metodo o path non validi.", is_error: true });
+          else if (!["POST", "PUT", "PATCH", "DELETE"].includes(method) || !validPath(path)) results.push({ type: "tool_result", tool_use_id: block.id, content: "Errore: metodo o path non validi (il path inizia con /api/admin/ e i valori vanno codificati come in un URL: spazi = %20).", is_error: true });
           else pending = { id: block.id, method, path, body, summary: String(input.summary ?? "") };
         } else results.push({ type: "tool_result", tool_use_id: block.id, content: "Una sola operazione per volta: riproponila dopo la conferma della precedente.", is_error: true });
       }
