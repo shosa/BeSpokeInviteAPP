@@ -39,7 +39,8 @@ function fieldsOfBlock(type: string, config: InviteConfig, catalog: Catalog): Fi
 
 export type ActionContext = {
   catalog: Catalog;
-  paid: boolean; // invito acquistato: il template non si cambia
+  paid: boolean; // invito acquistato: il template non si cambia, salvo il cambio unico (themeChange)
+  themeChange?: { locked: ReadonlySet<string> }; // cambio unico di template ancora disponibile; locked = template Premium non inclusi
   purchased: ReadonlySet<AddonKey>; // funzioni già pagate: il loro blocco non si toglie
   placesAllowed?: ReadonlySet<string>; // indirizzi trovati dalla ricerca in questa richiesta: l'indirizzo si salva solo se è uno di questi
   mediaAllowed?: ReadonlySet<string>; // file che il modello può usare: importati in questa richiesta, libreria musica, già nell'invito
@@ -275,9 +276,13 @@ function applyAction(config: InviteConfig, action: Action, ctx: ActionContext): 
       return { config: { ...config, blocks: config.blocks.map((b) => (b.id === block.id ? { ...b, props: { ...b.props, [field.key]: clean } } : b)) } };
     }
     case "setTheme": {
-      if (ctx.paid) return { error: "dopo l'acquisto il template non si cambia" };
+      if (ctx.paid && !ctx.themeChange) return { error: "il template di questo invito non si cambia più (il cambio unico è già stato usato)" };
       const theme = getTheme(ctx.catalog, action.themeId, config.model);
       if (!theme) return { error: "template non disponibile per questo modello" };
+      if (ctx.themeChange?.locked.has(theme.id)) return { error: "template Premium non incluso in questo invito" };
+      const kindOf = (id: string) => ctx.catalog.themes.find((t) => t.manifest.id === id)?.manifest.kind ?? "invitation";
+      if (kindOf(theme.id) !== kindOf(config.themeId)) return { error: "template di un altro tipo (invito o Save the date)" };
+      if (theme.id === config.themeId) return { error: "è già il template dell'invito" };
       // Come il builder: il cambio di stile tiene contenuto e blocchi, e riporta al template i colori dei blocchi.
       return { config: withTheme(config, theme.id) };
     }

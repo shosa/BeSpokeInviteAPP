@@ -571,6 +571,12 @@ export async function buildApp() {
         loadCatalog,
         apiKey: process.env.ANTHROPIC_KEY || undefined,
         loadSettings: async () => (await loadAssistantSettings()).settings,
+        // Stesse regole di «Cambia template»: una volta per invito, niente Premium non inclusi, niente con il lavoro su misura.
+        themeChange: async (inv) => {
+          const row = inv as unknown as { theme_changed_at?: unknown; asset_overrides?: unknown };
+          const available = !row.theme_changed_at && (user.role === "admin" || !hasOverrides(row.asset_overrides));
+          return { available, locked: available ? await lockedThemesFor(inv.id, await loadFullCatalog()) : [] };
+        },
         // Foto stock solo se Pixabay è configurato: il modello cerca, il server importa il file.
         places: searchPlaces,
         stock: process.env.PIXABAY_API_KEY

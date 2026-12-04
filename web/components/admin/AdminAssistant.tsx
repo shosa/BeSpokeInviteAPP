@@ -30,7 +30,7 @@ const CAP_LABEL: Record<"it" | "en", Record<Cap, [string, string]>> = {
   it: {
     photos: ["Foto stock", "Cerca e inserisce foto"],
     places: ["Indirizzi", "Cerca luoghi reali"],
-    theme: ["Cambio stile", "Cambia il template prima dell'acquisto"],
+    theme: ["Cambio template", "Il cambio unico, come «Cambia template»"],
     structure: ["Struttura", "Aggiunge, toglie e sposta blocchi"],
     rsvp: ["Modulo di conferma", "Scrive le domande per gli ospiti"],
     colors: ["Colori dei blocchi", "Sfondo e testo del singolo blocco"],
@@ -38,7 +38,7 @@ const CAP_LABEL: Record<"it" | "en", Record<Cap, [string, string]>> = {
   en: {
     photos: ["Stock photos", "Searches and inserts photos"],
     places: ["Addresses", "Searches real places"],
-    theme: ["Style change", "Changes the template before purchase"],
+    theme: ["Template change", "The one-time change, like «Change template»"],
     structure: ["Structure", "Adds, removes and moves blocks"],
     rsvp: ["RSVP form", "Writes the guest questions"],
     colors: ["Block colours", "Background and text of a single block"],

@@ -424,15 +424,22 @@ function BuilderEditor({ initial, lang, admin }: { initial: Manage; lang: Lang; 
   latest.current = config;
   // Modifiche dell'assistente: una sola voce di cronologia per risposta, così Annulla (Ctrl+Z) le ritira tutte insieme.
   function applyAssistant(actions: Action[], allowed: { mediaAllowed: string[]; placesAllowed: string[] }): number {
-    const result = validateActions(latest.current, actions, {
+    // Il cambio di template dell'assistente passa dal server, come «Cambia template»: le altre modifiche si applicano
+    // prima, poi la bozza aggiornata si salva e il server cambia il template (una volta sola).
+    const theme = actions.find((a): a is Extract<Action, { tool: "setTheme" }> => a.tool === "setTheme");
+    const rest = actions.filter((a) => a.tool !== "setTheme");
+    const result = validateActions(latest.current, rest, {
       catalog,
       paid: initial.status === "paid",
       purchased: new Set(initial.purchasedAddons),
       mediaAllowed: new Set(allowed.mediaAllowed),
       placesAllowed: new Set(allowed.placesAllowed),
     });
-    if (result.actions.length === 0) return 0;
-    history.set(result.config, `assistant-${Date.now()}`);
+    if (result.actions.length > 0) history.set(result.config, `assistant-${Date.now()}`);
+    if (theme && themeChangeLeft && !themeLocked.has(theme.themeId)) {
+      void changeTheme(theme.themeId, result.config).then((err) => { if (err) toast.error(err); });
+      return result.actions.length + 1;
+    }
     return result.actions.length;
   }
 
@@ -503,8 +510,8 @@ function BuilderEditor({ initial, lang, admin }: { initial: Manage; lang: Lang; 
   }
   // Cambio di template: si salva prima la bozza, poi il server applica il template (contenuto e blocchi restano,
   // tornano al template solo i colori personalizzati) e la bozza che rimanda diventa il nuovo punto di partenza.
-  async function changeTheme(themeId: string): Promise<string | null> {
-    if (!(await persist(config))) return lang === "en" ? "Could not save the draft, please try again." : "Bozza non salvata, riprova.";
+  async function changeTheme(themeId: string, base: InviteConfig = config): Promise<string | null> {
+    if (!(await persist(base))) return lang === "en" ? "Could not save the draft, please try again." : "Bozza non salvata, riprova.";
     const res = await fetch(`/api/invitations/${initial.id}/theme`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ themeId }) });
     const data = (await res.json().catch(() => ({}))) as { config?: InviteConfig; error?: string };
     if (!res.ok || !data.config) {
