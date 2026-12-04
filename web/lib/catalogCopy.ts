@@ -52,7 +52,7 @@ export function addonCopy(key: string, label: string, description: string, lang:
 export const BLOCK_COPY_EN: Record<string, string> = {
   cover: "Envelope",
   hero: "Header",
-  scratchdate: "Scratch date",
+  scratchdate: "Date to reveal",
   date: "Date",
   countdown: "Countdown",
   message: "Message",
@@ -182,7 +182,7 @@ export function themeCopy(m: { name: string; nameEn?: string }, lang: Lang) {
 const BLOCK_DESC_EN: Record<string, string> = {
   "cover": "An envelope that opens with a tap, with optional video and sound.",
   "hero": "Names, date and time of the event, subtitle and main photo.",
-  "scratchdate": "Day, month and year to reveal with your finger.",
+  "scratchdate": "Day, month and year hidden, revealed with a tap.",
   "date": "Day, month and year in plain sight, always visible.",
   "countdown": "Days, hours, minutes and seconds to the date.",
   "message": "A free text with a title.",

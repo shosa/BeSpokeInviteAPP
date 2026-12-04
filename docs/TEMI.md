@@ -161,7 +161,7 @@ Diciannove tipi, più due varianti (mappa come pulsante, conferma nella pagina).
 |---|---|---|---|---|
 | `cover` | Busta | `topText`, `envelopeColor`, `sealColor`, `sealText`, `coverVideo` (file), `tapLabel`, `tapBounce`, `tapBackground`. Con `envelope` nel manifest: colori, sigillo e filmato sono dello stile; restano testo sopra, scritta per aprire, rimbalzo, sfondo | sì | — |
 | `hero` | Intestazione | `kicker`, `occasion`, `couplePhoto` (foto), `scrollLabel` | sì | — |
-| `scratchdate` | Data da grattare | `dateTitle`, `dayLabel`, `monthLabel`, `yearLabel`, `revealLabel` | sì | — |
+| `scratchdate` | Data da scoprire | `dateTitle`, `dayLabel`, `monthLabel`, `yearLabel`, `revealLabel` | sì | — |
 | `date` | Data | `dateTitle`, `showLabels` | sì | — |
 | `countdown` | Conto alla rovescia | — | sì | countdown |
 | `message` | Messaggio | `heading`, `body` | no | — |

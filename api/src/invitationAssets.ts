@@ -13,12 +13,23 @@ import { MEDIA_URL, THEME_ASSET_KEY, renderInvitePage, themeAssetsBase, type Ass
 //   envelope?: "/api/media/<file>.mp4",          busta-video propria (anche su un template con la busta disegnata)
 //   envelopePoster?: "/api/media/<file>.jpg",    immagine iniziale della busta
 //   files?: { "<themeId>": { "assets/<file>": "/api/media/<file>" } }   file del template, per template
+//   blocks?: { "<themeId>": { "<tipo>": "<template html>" } }          markup su misura di un blocco, per template
+//   css?: { "<themeId>": "<regole css>" }                              stile del markup su misura
 // }
 // I file del template sono per template: se il cliente cambia template, le sostituzioni del vecchio restano da parte
 // e tornano se si torna a quel template. La busta propria vale per qualsiasi template.
 
 type Guard = (req: FastifyRequest, reply: FastifyReply) => Promise<boolean>;
-type Stored = { envelope?: string; envelopePoster?: string; files?: Record<string, Record<string, string>> };
+type Stored = { envelope?: string; envelopePoster?: string; files?: Record<string, Record<string, string>>; blocks?: Record<string, Record<string, string>>; css?: Record<string, string> };
+
+// Markup e stile su misura: stesse regole dei blocchi dei temi (niente script, stili o gestori inline).
+const BAD_HTML = /<\s*\/?\s*(script|style|link|html|head|body|base|meta|iframe|object|embed)\b|\son[a-z]+\s*=/i;
+const BAD_CSS = /@import|expression\s*\(|javascript:|url\(\s*["']?(?!assets\/|data:image\/)/i;
+function ownBlocks(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const out = Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k, h]) => /^[a-z-]+$/.test(k) && typeof h === "string" && h.length < 20_000 && !BAD_HTML.test(h))) as Record<string, string>;
+  return Object.keys(out).length ? out : undefined;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VIDEO = /\.(mp4|webm|mov)$/i;
@@ -33,6 +44,8 @@ export function assetsFor(stored: unknown, themeId: string): AssetOverrides | un
     ...(typeof s.envelope === "string" && MEDIA_URL.test(s.envelope) ? { envelope: s.envelope } : {}),
     ...(typeof s.envelopePoster === "string" && MEDIA_URL.test(s.envelopePoster) ? { envelopePoster: s.envelopePoster } : {}),
     ...(files && typeof files === "object" ? { files } : {}),
+    ...(ownBlocks(s.blocks?.[themeId]) ? { blocks: ownBlocks(s.blocks?.[themeId]) } : {}),
+    ...(typeof s.css?.[themeId] === "string" && s.css[themeId].length < 40_000 && !BAD_CSS.test(s.css[themeId]) ? { css: s.css[themeId] } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -43,7 +56,7 @@ export function hasOverrides(stored: unknown): boolean {
   if (!stored || typeof stored !== "object") return false;
   const s = stored as Stored;
   if (typeof s.envelope === "string" || typeof s.envelopePoster === "string") return true;
-  return Object.values(s.files ?? {}).some((f) => f && typeof f === "object" && Object.keys(f).length > 0);
+  return [s.files, s.blocks].some((g) => Object.values(g ?? {}).some((f) => f && typeof f === "object" && Object.keys(f).length > 0));
 }
 
 type Slot = { key: string; kind: "video" | "image"; role: string; original: string; override: string | null };

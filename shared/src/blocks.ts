@@ -146,8 +146,8 @@ export const BLOCKS: BlockDef[] = [
   },
   {
     type: "scratchdate",
-    label: "Data da grattare",
-    description: "Giorno, mese e anno da scoprire con il dito.",
+    label: "Data da scoprire",
+    description: "Giorno, mese e anno nascosti, da scoprire con un tocco.",
     unique: true,
     fields: [],
     defaults: {},

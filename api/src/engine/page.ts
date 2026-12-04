@@ -7,6 +7,7 @@ import {
   fontStack,
   fontsStylesheetUrl,
   isFontId,
+  parseTemplate,
   renderTemplate,
   type AddonKey,
   type BlockType,
@@ -50,7 +51,20 @@ export type PageInput = {
 // Sostituzioni dei file del template per un solo invito, decise dall'amministratore (es. una busta-video su misura).
 // files: percorso del file nel template («assets/busta.mp4») → file caricato («/api/media/<nome>»).
 // envelope / envelopePoster: busta-video (e la sua immagine iniziale) anche per un template che ha la busta disegnata.
-export type AssetOverrides = { envelope?: string; envelopePoster?: string; files?: Record<string, string> };
+// blocks: markup su misura di un blocco per questo invito (tipo → template), css: regole in più per quel markup.
+export type AssetOverrides = { envelope?: string; envelopePoster?: string; files?: Record<string, string>; blocks?: Record<string, string>; css?: string };
+
+// Template su misura già letti: lo stesso testo si analizza una volta sola.
+const ownTemplates = new Map<string, TemplateNode[] | null>();
+function ownTemplate(src: string): TemplateNode[] | null {
+  if (!ownTemplates.has(src)) {
+    let t: TemplateNode[] | null = null;
+    try { t = parseTemplate(src); } catch { t = null; }
+    if (ownTemplates.size > 200) ownTemplates.clear();
+    ownTemplates.set(src, t);
+  }
+  return ownTemplates.get(src) ?? null;
+}
 
 export const MEDIA_URL = /^\/api\/media\/[A-Za-z0-9._-]+$/;
 export const THEME_ASSET_KEY = /^assets\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
@@ -130,7 +144,8 @@ export function renderInvitePage(input: PageInput): string {
     const block = instance.type === "cover" && m.envelope ? { ...instance, props: { ...instance.props, coverVideo: m.envelope.video, ...(m.envelope.poster ? { coverPoster: m.envelope.poster } : {}) } } : instance;
     // Variante scelta nel blocco (mappa come pulsante, conferma nella pagina): prima quella dello stile, poi quella del motore.
     const variant = blockVariant(block.type, block.props);
-    const template = variant ? (theme.blocks?.get(variant as unknown as BlockType) ?? variantPartials().get(variant)) : partials.get(block.type as BlockType);
+    const own = !variant && typeof ov?.blocks?.[block.type] === "string" ? ownTemplate(ov.blocks[block.type]) : null;
+    const template = own ?? (variant ? (theme.blocks?.get(variant as unknown as BlockType) ?? variantPartials().get(variant)) : partials.get(block.type as BlockType));
     if (!template) continue;
     // Un campo vuoto non cancella il valore dell'evento quando la proprietà esiste anche tra i dati dell'evento (nomi, riga sotto i nomi).
     const merged: Record<string, unknown> = { ...globals, ...listFlags(block.props) };
@@ -191,7 +206,7 @@ export function renderInvitePage(input: PageInput): string {
   }
   const body = `${cover}<main class="invite">\n${main}${zoneOpen ? "</div>" : ""}</main>`;
 
-  const css = theme.css.replace(/url\((["']?)assets\//g, `url($1${base}/`) + LOOK_CSS;
+  const css = (ov?.css ? `${theme.css}\n${ov.css}` : theme.css).replace(/url\((["']?)assets\//g, `url($1${base}/`) + LOOK_CSS;
   const html = body.replace(/(src|poster|srcset|href)=(["'])assets\//g, `$1=$2${base}/`);
 
   const title = String(config.event.title ?? "");
