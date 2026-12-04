@@ -1534,7 +1534,8 @@ export async function buildApp() {
           "UPDATE invitations SET pro_client_id = $2, config = jsonb_set(config, '{event}', (config->'event') || $3::jsonb), published_config = jsonb_set(published_config, '{event}', (published_config->'event') || $3::jsonb) WHERE id = $1",
           [id, row.pro_client_id, JSON.stringify(event)],
         );
-        await pool.query("UPDATE planners SET invitation_id = $1 WHERE id = (SELECT id FROM planners WHERE pro_client_id = $2 AND invitation_id IS NULL ORDER BY created_at LIMIT 1)", [id, row.pro_client_id]);
+        // Il planner del cliente si collega all'invito, mai al Save the date.
+        if (kind !== "savethedate") await pool.query("UPDATE planners SET invitation_id = $1 WHERE id = (SELECT id FROM planners WHERE pro_client_id = $2 AND invitation_id IS NULL ORDER BY created_at LIMIT 1)", [id, row.pro_client_id]);
       }
     }
     return { ok: true, invitationId: id };

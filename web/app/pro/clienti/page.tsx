@@ -19,7 +19,7 @@ export default async function ProClientsPage() {
         <div>
           <span className="pro-kicker">Bespoke Pro</span>
           <h1 className="pro-title">{lang === "en" ? "Clients" : "Clienti"}</h1>
-          <p className="pro-lede">{lang === "en" ? "Every client with their invitation, planner and replies." : "Ogni cliente con il suo invito, il planner e le risposte."}</p>
+          <p className="pro-lede">{lang === "en" ? "Every client with invitation, save the date, planner, album and replies." : "Ogni cliente con invito, Save the date, planner, album e risposte."}</p>
         </div>
         <div className="pro-actions"><a className="pro-btn" href="/pro/nuovo">{lang === "en" ? "New event" : "Nuovo evento"}</a></div>
       </header>

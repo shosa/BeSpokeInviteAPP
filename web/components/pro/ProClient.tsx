@@ -47,6 +47,11 @@ export function ProClient({ c, lang, appUrl, active }: { c: ProClientDetail; lan
     if (kind === "invitation" && out.orderId) router.push(`/account/attiva/${out.orderId}`);
     else router.refresh();
   }
+  // Album compreso nell'invito: si apre con un clic, collegato da solo all'invito (o al planner) del cliente.
+  async function openAlbum(orderId: string) {
+    const out = await call(`album-${orderId}`, "/api/albums/claim", { method: "POST", body: JSON.stringify({ orderId }) });
+    if (out && typeof out.albumId === "string") router.push(`/album/${out.albumId}?nuovo=1`);
+  }
   async function sendAccess() {
     const out = await call("access", `/api/pro/clients/${c.id}/access`, { method: "POST", body: JSON.stringify({ email: accessEmail, canInvite, canPlanner, send: true }) });
     if (!out) return;
@@ -142,10 +147,36 @@ export function ProClient({ c, lang, appUrl, active }: { c: ProClientDetail; lan
           <section className="pro-add" aria-label={t("Aggiungi invito", "Add invitation")}>
             <span className="pro-h2">{t("Invito", "Invitation")}</span>
             <h3>{t("Nessun invito", "No invitation")}</h3>
-            <p>{t(`Crea l'invito di questo cliente: usa 1 credito invito (ne hai ${c.credits.invitations}).`, `Create this client's invitation: uses 1 invitation credit (you have ${c.credits.invitations}).`)}</p>
+            <p>{t(`Crea l'invito di questo cliente: usa 1 credito invito (ne hai ${c.credits.invitations}) e comprende anche Save the date e album fotografico.`, `Create this client's invitation: uses 1 invitation credit (you have ${c.credits.invitations}) and also includes the save the date and the photo album.`)}</p>
             <button type="button" className="pro-btn is-brass is-sm" disabled={!active || c.credits.invitations < 1 || busy === "invitation"} onClick={() => create("invitation")}>{t("Crea invito", "Create invitation")}</button>
           </section>
         )}
+
+        {c.saveTheDates.map((s) => (
+          <section key={s.id} className="pro-card pro-inv" aria-label="Save the date">
+            <div className="pro-phone">{s.themeId && <img src={`/api/themes/${encodeURIComponent(s.themeId)}/cover.jpg`} alt="" loading="lazy" />}</div>
+            <div className="pro-inv-body">
+              <span className="pro-h2">Save the date</span>
+              <h3>{s.themeName || "Save the date"}</h3>
+              <span className={`pro-chip ${s.published ? "is-ok" : "is-draft"}`} style={{ alignSelf: "flex-start" }}>
+                {s.published ? t(`Online · ${s.views} visite`, `Online · ${s.views} views`) : t("Bozza: non ancora pubblicato", "Draft: not published yet")}
+              </span>
+              {s.published && <span className="pro-url">{appUrl.replace(/^https?:\/\//, "")}/s/{s.slug}</span>}
+              <div className="pro-btns">
+                <a className="pro-btn is-brass is-sm" href={`/editor/${s.id}`}>{t("Apri editor", "Open editor")}</a>
+                {s.published && <ShareLinkButton className="pro-btn is-soft is-sm" path={`/s/${s.slug}`} title={c.name} label={t("Condividi", "Share")} />}
+              </div>
+            </div>
+          </section>
+        ))}
+        {c.pendingSaveTheDates.map((o) => (
+          <section key={o} className="pro-card pro-add" aria-label={t("Save the date da creare", "Save the date to create")}>
+            <span className="pro-h2">Save the date</span>
+            <h3>{t("Scegli il template", "Pick the template")}</h3>
+            <p>{t("Compreso nel credito dell'invito: scegli lo stile e mandalo agli ospiti mesi prima dell'evento.", "Included in the invitation credit: pick the style and send it to guests months before the event.")}</p>
+            <a className="pro-btn is-brass is-sm" href={`/account/attiva/${o}`}>{t("Scegli il template", "Pick the template")}</a>
+          </section>
+        ))}
 
         {c.planners.map((p) => (
           <section key={p.id} className="pro-card pro-pl" aria-label="Planner">
@@ -172,6 +203,31 @@ export function ProClient({ c, lang, appUrl, active }: { c: ProClientDetail; lan
             <button type="button" className="pro-btn is-brass is-sm" disabled={!active || c.credits.planners < 1 || busy === "planner"} onClick={() => create("planner")}>{t("Crea planner", "Create planner")}</button>
           </section>
         )}
+
+        {c.albums.map((a) => (
+          <section key={a.id} className="pro-card pro-pl" aria-label={t("Album fotografico", "Photo album")}>
+            <div className="pro-pl-head">
+              <span className="pro-pl-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 8h4l2-3h6l2 3h4v12H3z" /><circle cx="12" cy="13" r="3.5" /></svg></span>
+              <div><span className="pro-h2">{t("Album fotografico", "Photo album")}</span><h3>{a.open ? t("Attivo", "Active") : t("Caricamento chiuso", "Uploads closed")}</h3></div>
+            </div>
+            <div className="pro-mini">
+              <div><span>{t("Foto", "Photos")}</span><strong>{a.limit ? `${a.photos}/${a.limit}` : a.photos}</strong></div>
+              <div><span>{t("Ospiti", "Guests")}</span><strong>{a.guests || "—"}</strong></div>
+            </div>
+            <div className="pro-btns">
+              <a className="pro-btn is-brass is-sm" href={`/album/${a.id}`}>{t("Apri l'album", "Open the album")}</a>
+              <a className="pro-btn is-soft is-sm" href={`/album/${a.id}#stampa`}>{t("QR da stampare", "Printable QR")}</a>
+            </div>
+          </section>
+        ))}
+        {c.pendingAlbums.map((o) => (
+          <section key={o} className="pro-card pro-add" aria-label={t("Album da aprire", "Album to open")}>
+            <span className="pro-h2">{t("Album fotografico", "Photo album")}</span>
+            <h3>{t("Pronto da aprire", "Ready to open")}</h3>
+            <p>{t("Compreso nel credito dell'invito: gli ospiti caricano le foto inquadrando un QR. Si collega da solo all'evento di questo cliente.", "Included in the invitation credit: guests upload photos by scanning a QR code. It links itself to this client's event.")}</p>
+            <button type="button" className="pro-btn is-brass is-sm" disabled={!active || busy === `album-${o}`} onClick={() => openAlbum(o)}>{t("Apri l'album", "Open the album")}</button>
+          </section>
+        ))}
       </div>
 
       <div className="pro-grid3">
@@ -181,7 +237,7 @@ export function ProClient({ c, lang, appUrl, active }: { c: ProClientDetail; lan
           {c.access.map((a) => (
             <div key={a.email} style={{ display: "flex", flexDirection: "column", gap: 8, paddingBottom: 10, borderBottom: "1px solid var(--pro-line-2)" }}>
               <strong style={{ fontWeight: 500, overflowWrap: "anywhere" }}>{a.email}</strong>
-              <label className="pro-toggle">{t("Può modificare l'invito", "Can edit the invitation")}<input type="checkbox" checked={a.canInvite} onChange={(e) => savePerms(a.email, e.target.checked, a.canPlanner)} /></label>
+              <label className="pro-toggle">{t("Può modificare invito, Save the date e album", "Can edit invitation, save the date and album")}<input type="checkbox" checked={a.canInvite} onChange={(e) => savePerms(a.email, e.target.checked, a.canPlanner)} /></label>
               <label className="pro-toggle">{t("Può usare il planner", "Can use the planner")}<input type="checkbox" checked={a.canPlanner} onChange={(e) => savePerms(a.email, a.canInvite, e.target.checked)} /></label>
               <span className="pro-hint">{t(`Link inviato il ${fmtDate(a.sentAt, en)}`, `Link sent on ${fmtDate(a.sentAt, en)}`)} · <button type="button" className="pro-back" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit" }} onClick={() => revoke(a.email)}>{t("Togli accesso", "Remove access")}</button></span>
             </div>
@@ -189,7 +245,7 @@ export function ProClient({ c, lang, appUrl, active }: { c: ProClientDetail; lan
           <label className="pro-field">{c.access.length ? t("Invia (di nuovo) l'accesso a", "Send access (again) to") : t("Email della coppia", "Couple email")}<input type="email" value={accessEmail} onChange={(e) => setAccessEmail(e.target.value)} placeholder="nome@email.it" /></label>
           {!c.access.length && (
             <>
-              <label className="pro-toggle">{t("Può modificare l'invito", "Can edit the invitation")}<input type="checkbox" checked={canInvite} onChange={(e) => setCanInvite(e.target.checked)} /></label>
+              <label className="pro-toggle">{t("Può modificare invito, Save the date e album", "Can edit invitation, save the date and album")}<input type="checkbox" checked={canInvite} onChange={(e) => setCanInvite(e.target.checked)} /></label>
               <label className="pro-toggle">{t("Può usare il planner", "Can use the planner")}<input type="checkbox" checked={canPlanner} onChange={(e) => setCanPlanner(e.target.checked)} /></label>
             </>
           )}

@@ -87,11 +87,13 @@ function jpegSize(b: Buffer): { width: number; height: number } | null {
   return null;
 }
 
-// Album del cliente (o qualunque album per un amministratore).
+// Album del cliente (o qualunque album per un amministratore). L'album di un cliente di uno studio Pro lo vede anche
+// la coppia a cui lo studio ha dato accesso all'invito.
 async function ownedAlbum(id: string, user: SessionUser): Promise<Row | null> {
   if (!UUID.test(id)) return null;
   const { rows } = await pool.query(
-    `SELECT a.*, to_char(a.event_date, 'YYYY-MM-DD') AS event_date_s FROM albums a WHERE a.id = $1 AND (a.user_id = $2 OR $3)`,
+    `SELECT a.*, to_char(a.event_date, 'YYYY-MM-DD') AS event_date_s FROM albums a WHERE a.id = $1 AND (a.user_id = $2 OR $3
+       OR EXISTS (SELECT 1 FROM pro_access x WHERE x.client_id = a.pro_client_id AND x.user_id = $2 AND x.can_invite))`,
     [id, user.id, user.role === "admin"],
   );
   return rows[0] ?? null;
@@ -155,12 +157,13 @@ async function ownerPayload(a: Row) {
   };
 }
 
-// Dati dell'evento presi dall'invito o dal planner collegato.
-async function eventFrom(userId: string, isAdmin: boolean, invitationId: string | null, plannerId: string | null) {
+// Dati dell'evento presi dall'invito o dal planner collegato. Si collegano solo invito e planner dello stesso
+// proprietario e dello stesso cliente Pro (null: quelli personali, non di un cliente dello studio).
+async function eventFrom(userId: string, isAdmin: boolean, invitationId: string | null, plannerId: string | null, proClientId: string | null = null) {
   if (invitationId) {
     const { rows } = await pool.query(
-      "SELECT id, config->'event'->>'title' AS title, config->'event'->>'eventDate' AS date, COALESCE(NULLIF(config->'event'->>'venue', ''), config->'event'->>'address', '') AS venue, config->>'eventType' AS event_type FROM invitations WHERE id = $1 AND (user_id = $2 OR $3)",
-      [invitationId, userId, isAdmin],
+      "SELECT id, config->'event'->>'title' AS title, config->'event'->>'eventDate' AS date, COALESCE(NULLIF(config->'event'->>'venue', ''), config->'event'->>'address', '') AS venue, config->>'eventType' AS event_type FROM invitations WHERE id = $1 AND (user_id = $2 OR $3) AND pro_client_id IS NOT DISTINCT FROM $4::uuid",
+      [invitationId, userId, isAdmin, proClientId],
     );
     const r = rows[0];
     if (!r) return null;
@@ -168,8 +171,8 @@ async function eventFrom(userId: string, isAdmin: boolean, invitationId: string 
   }
   if (plannerId) {
     const { rows } = await pool.query(
-      "SELECT id, title, to_char(event_date, 'YYYY-MM-DD') AS date, venue, COALESCE(event_type, 'wedding') AS event_type FROM planners WHERE id = $1 AND (user_id = $2 OR $3)",
-      [plannerId, userId, isAdmin],
+      "SELECT id, title, to_char(event_date, 'YYYY-MM-DD') AS date, venue, COALESCE(event_type, 'wedding') AS event_type FROM planners WHERE id = $1 AND (user_id = $2 OR $3) AND pro_client_id IS NOT DISTINCT FROM $4::uuid",
+      [plannerId, userId, isAdmin, proClientId],
     );
     const r = rows[0];
     if (!r) return null;
@@ -296,9 +299,20 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     if (!user) return;
     const b = (req.body ?? {}) as Record<string, unknown>;
     const orderId = typeof b.orderId === "string" ? b.orderId : "";
-    const invitationId = typeof b.invitationId === "string" && UUID.test(b.invitationId) ? b.invitationId : null;
-    const plannerId = !invitationId && typeof b.plannerId === "string" && UUID.test(b.plannerId) ? b.plannerId : null;
-    let event = await eventFrom(user.id, false, invitationId, plannerId);
+    // Album di un cliente di uno studio Pro (compreso nel credito invito): si collega da solo all'invito del cliente,
+    // o al suo planner, o prende i dati del cliente.
+    const { rows: pro } = await pool.query(
+      `SELECT o.pro_client_id, c.name, to_char(c.event_date, 'YYYY-MM-DD') AS event_date, c.venue, c.event_type,
+              (SELECT i.id FROM invitations i WHERE i.pro_client_id = c.id AND i.tier IS DISTINCT FROM 'save_the_date' ORDER BY i.created_at LIMIT 1) AS inv,
+              (SELECT p.id FROM planners p WHERE p.pro_client_id = c.id ORDER BY p.created_at LIMIT 1) AS pl
+       FROM orders o JOIN pro_clients c ON c.id = o.pro_client_id WHERE o.id = $1 AND o.user_id = $2`,
+      [orderId, user.id],
+    );
+    const proClient = pro[0] ?? null;
+    const invitationId = proClient ? proClient.inv ?? null : typeof b.invitationId === "string" && UUID.test(b.invitationId) ? b.invitationId : null;
+    const plannerId = proClient ? (invitationId ? null : proClient.pl ?? null) : !invitationId && typeof b.plannerId === "string" && UUID.test(b.plannerId) ? b.plannerId : null;
+    let event = await eventFrom(user.id, false, invitationId, plannerId, proClient?.pro_client_id ?? null);
+    if (!event && proClient) event = { title: text(proClient.name, 120) || "Album", eventDate: validDate(proClient.event_date), venue: text(proClient.venue, 160), eventType: isEventType(proClient.event_type) ? proClient.event_type : "wedding" };
     if ((invitationId || plannerId) && !event) return reply.code(404).send({ error: invitationId ? "Invito non trovato" : "Planner non trovato" });
     if (!event) {
       const title = text(b.title, 120);
@@ -321,9 +335,9 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
       let slug = newSlug();
       for (let i = 0; i < 5 && (await client.query("SELECT 1 FROM albums WHERE slug = $1", [slug])).rows[0]; i++) slug = newSlug();
       await client.query(
-        `INSERT INTO albums (id, user_id, slug, invitation_id, planner_id, title, event_date, venue, event_type, order_ref, photo_limit)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [id, user.id, slug, invitationId, plannerId, event.title, event.eventDate, event.venue, event.eventType, orderId, ALBUM_LIMITS.defaultPhotoLimit],
+        `INSERT INTO albums (id, user_id, slug, invitation_id, planner_id, title, event_date, venue, event_type, order_ref, photo_limit, pro_client_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [id, user.id, slug, invitationId, plannerId, event.title, event.eventDate, event.venue, event.eventType, orderId, ALBUM_LIMITS.defaultPhotoLimit, proClient?.pro_client_id ?? null],
       );
       await client.query("UPDATE orders SET album_id = $1 WHERE id = $2", [id, orderId]);
       await client.query("COMMIT");
@@ -345,7 +359,9 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
               (SELECT count(*)::int FROM album_photos p WHERE p.album_id = a.id) AS photos,
               (SELECT count(DISTINCT guest_key)::int FROM album_photos p WHERE p.album_id = a.id) AS guests,
               (SELECT p.id FROM album_photos p WHERE p.album_id = a.id AND NOT p.hidden ORDER BY p.created_at DESC LIMIT 1) AS cover
-       FROM albums a WHERE a.user_id = $1 ORDER BY a.created_at DESC`,
+       FROM albums a WHERE (a.user_id = $1 AND a.pro_client_id IS NULL)
+          OR EXISTS (SELECT 1 FROM pro_access x WHERE x.client_id = a.pro_client_id AND x.user_id = $1 AND x.can_invite)
+       ORDER BY a.created_at DESC`,
       [user.id],
     );
     return rows.map((r) => ({
@@ -362,8 +378,8 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     if (!a) return reply.code(404).send({ error: "Album non trovato" });
     // Inviti e planner del proprietario, per collegare l'album.
     const [inv, pl] = await Promise.all([
-      pool.query("SELECT id, config->'event'->>'title' AS title FROM invitations WHERE user_id = $1 AND status = 'paid' ORDER BY created_at DESC", [a.user_id]),
-      pool.query("SELECT id, title FROM planners WHERE user_id = $1 ORDER BY created_at DESC", [a.user_id]),
+      pool.query("SELECT id, config->'event'->>'title' AS title FROM invitations WHERE user_id = $1 AND status = 'paid' AND pro_client_id IS NOT DISTINCT FROM $2::uuid ORDER BY created_at DESC", [a.user_id, a.pro_client_id ?? null]),
+      pool.query("SELECT id, title FROM planners WHERE user_id = $1 AND pro_client_id IS NOT DISTINCT FROM $2::uuid ORDER BY created_at DESC", [a.user_id, a.pro_client_id ?? null]),
     ]);
     return {
       ...(await ownerPayload(a)),
@@ -399,7 +415,7 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
       const l = (b.link ?? {}) as Record<string, unknown>;
       const invitationId = typeof l.invitationId === "string" && UUID.test(l.invitationId) ? l.invitationId : null;
       const plannerId = !invitationId && typeof l.plannerId === "string" && UUID.test(l.plannerId) ? l.plannerId : null;
-      const ev = await eventFrom(a.user_id, true, invitationId, plannerId);
+      const ev = await eventFrom(a.user_id, false, invitationId, plannerId, a.pro_client_id ?? null);
       if ((invitationId || plannerId) && !ev) return reply.code(404).send({ error: "Elemento da collegare non trovato" });
       set.invitation_id = invitationId;
       set.planner_id = plannerId;

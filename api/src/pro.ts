@@ -9,6 +9,8 @@ import { accessEmail, appUrl, sendMail } from "./mail";
 // (pro_clients) e crea per loro inviti e planner scalando i crediti. La console assegna i crediti a mano o con un
 // piano mensile; ogni movimento resta in pro_ledger. La coppia può ricevere un accesso al suo invito e/o planner
 // (pro_access), che lo studio può togliere: inviti e planner restano dello studio.
+// Come l'Invito VIP dei clienti, un credito invito comprende anche il Save the date e l'album fotografico di quel
+// cliente: si creano insieme come acquisti da attivare. La coppia con accesso all'invito vede anche questi due.
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Deps = {
@@ -153,11 +155,17 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
       let plannerId: string | null = null;
       if (wants.invitation) {
         orderId = `pro-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomUUID().slice(0, 8)}`;
-        const draft = { model: "invitation-rsvp", themeId: "", eventType: c.event_type, addons: [], tier: "rsvp", pro: true };
-        await db.query(
-          "INSERT INTO orders (id, user_id, invitation_id, amount_cents, currency, source, status, kind, draft, pro_client_id) VALUES ($1, $2, NULL, 0, 'EUR', 'shopify', 'paid', 'initial', $3, $4)",
-          [orderId, studioId, JSON.stringify(draft), c.id],
-        );
+        const rowsToAdd: [string, Record<string, unknown>][] = [
+          [orderId, { model: "invitation-rsvp", themeId: "", eventType: c.event_type, addons: [], tier: "rsvp", pro: true }],
+          [`${orderId}-std`, { product: "savethedate", model: "invitation-rsvp", themeId: "", eventType: c.event_type, addons: [], tier: "save_the_date", pro: true }],
+          [`${orderId}-album`, { product: "album", eventType: c.event_type, pro: true }],
+        ];
+        for (const [id, draft] of rowsToAdd) {
+          await db.query(
+            "INSERT INTO orders (id, user_id, invitation_id, amount_cents, currency, source, status, kind, draft, pro_client_id) VALUES ($1, $2, NULL, 0, 'EUR', 'shopify', 'paid', 'initial', $3, $4)",
+            [id, studioId, JSON.stringify(draft), c.id],
+          );
+        }
       }
       if (wants.planner) {
         plannerId = randomUUID();
@@ -172,7 +180,7 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
       const dPl = wants.planner ? -1 : 0;
       if (dInv || dPl) {
         await db.query("UPDATE pro_studios SET inv_credits = inv_credits + $2, pl_credits = pl_credits + $3 WHERE user_id = $1", [studioId, dInv, dPl]);
-        const what = [wants.invitation && "Invito", wants.planner && "planner"].filter(Boolean).join(" e ");
+        const what = [wants.invitation && "Invito (con Save the date e album)", wants.planner && "planner"].filter(Boolean).join(" e ");
         await db.query("INSERT INTO pro_ledger (studio_id, delta_inv, delta_pl, reason, by_email, client_id) VALUES ($1, $2, $3, $4, $5, $6)", [studioId, dInv, dPl, `${what} · ${c.name}`, by, c.id]);
       }
       await db.query("COMMIT");
@@ -197,7 +205,7 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
                 (SELECT count(*)::int FROM pro_clients c WHERE c.studio_id = $1 AND c.event_date BETWEEN current_date AND current_date + 30) AS next30,
                 (SELECT count(*)::int FROM invitations i JOIN pro_clients c ON c.id = i.pro_client_id WHERE c.studio_id = $1 AND i.edit_count >= 1) AS online,
                 (SELECT count(*)::int FROM rsvps r JOIN invitations i ON i.id = r.invitation_id JOIN pro_clients c ON c.id = i.pro_client_id WHERE c.studio_id = $1 AND r.created_at > now() - interval '7 days') AS rsvps7,
-                (SELECT count(*)::int FROM orders o WHERE o.user_id = $1 AND o.pro_client_id IS NOT NULL AND o.invitation_id IS NULL) AS todo`,
+                (SELECT count(*)::int FROM orders o WHERE o.user_id = $1 AND o.pro_client_id IS NOT NULL AND o.invitation_id IS NULL AND o.planner_id IS NULL AND o.album_id IS NULL AND COALESCE(o.draft->>'product', 'invitation') <> 'album') AS todo`,
         [s.user_id],
       ),
       pool.query(
@@ -215,13 +223,17 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
     const { rows } = await pool.query(
       `SELECT c.id, c.name, c.email, c.phone, c.event_type, to_char(c.event_date, 'YYYY-MM-DD') AS event_date, c.venue, c.archived, c.created_at,
               i.id AS invitation_id, i.edit_count, i.config->>'themeId' AS theme_id,
+              (SELECT x.edit_count >= 1 FROM invitations x WHERE x.pro_client_id = c.id AND x.tier = 'save_the_date' ORDER BY x.created_at LIMIT 1) AS std_published,
+              (SELECT a.id FROM albums a WHERE a.pro_client_id = c.id ORDER BY a.created_at LIMIT 1) AS album_id,
+              EXISTS (SELECT 1 FROM orders o WHERE o.pro_client_id = c.id AND o.draft->>'product' = 'savethedate' AND o.invitation_id IS NULL) AS std_pending,
+              EXISTS (SELECT 1 FROM orders o WHERE o.pro_client_id = c.id AND o.draft->>'product' = 'album' AND o.album_id IS NULL) AS album_pending,
               (SELECT count(*)::int FROM rsvps r WHERE r.invitation_id = i.id) AS rsvps,
               (SELECT p.id FROM planners p WHERE p.pro_client_id = c.id ORDER BY p.created_at LIMIT 1) AS planner_id,
               (SELECT COALESCE(sum(g.party_size), 0)::int FROM planner_guests g JOIN planners p ON p.id = g.planner_id WHERE p.pro_client_id = c.id) AS guests,
-              (SELECT o.id FROM orders o WHERE o.pro_client_id = c.id AND o.invitation_id IS NULL LIMIT 1) AS pending_order,
+              (SELECT o.id FROM orders o WHERE o.pro_client_id = c.id AND o.invitation_id IS NULL AND COALESCE(o.draft->>'product', 'invitation') = 'invitation' LIMIT 1) AS pending_order,
               (SELECT count(*)::int FROM pro_access a WHERE a.client_id = c.id) AS access
        FROM pro_clients c
-       LEFT JOIN LATERAL (SELECT * FROM invitations x WHERE x.pro_client_id = c.id ORDER BY x.created_at LIMIT 1) i ON true
+       LEFT JOIN LATERAL (SELECT * FROM invitations x WHERE x.pro_client_id = c.id AND x.tier IS DISTINCT FROM 'save_the_date' ORDER BY x.created_at LIMIT 1) i ON true
        WHERE c.studio_id = $1
        ORDER BY c.archived, c.event_date NULLS LAST, c.created_at DESC`,
       [s.user_id],
@@ -230,6 +242,8 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
       id: r.id, name: r.name, email: r.email, phone: r.phone, eventType: r.event_type, eventDate: r.event_date ?? "", venue: r.venue, archived: r.archived,
       invitation: r.invitation_id ? { id: r.invitation_id, published: r.edit_count >= 1, themeId: r.theme_id ?? "", rsvps: r.rsvps } : null,
       pendingOrder: r.pending_order,
+      saveTheDate: r.std_published === null ? (r.std_pending ? "todo" : null) : r.std_published ? "online" : "draft",
+      album: r.album_id ? "active" : r.album_pending ? "todo" : null,
       plannerId: r.planner_id,
       guests: r.guests,
       access: r.access > 0,
@@ -266,8 +280,8 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
     const c = await clientOf(s.user_id, req.params.id);
     if (!c) return reply.code(404).send({ error: "Cliente non trovato" });
     const catalog = await deps.loadCatalog();
-    const [inv, pl, pend, acc, log] = await Promise.all([
-      pool.query("SELECT i.id, i.slug, i.edit_count, i.views, i.config->>'themeId' AS theme_id, (SELECT count(*)::int FROM rsvps r WHERE r.invitation_id = i.id) AS rsvps, (SELECT max(r.created_at) FROM rsvps r WHERE r.invitation_id = i.id) AS last_rsvp FROM invitations i WHERE i.pro_client_id = $1 ORDER BY i.created_at", [c.id]),
+    const [inv, pl, pend, acc, log, al] = await Promise.all([
+      pool.query("SELECT i.id, i.slug, i.tier, i.edit_count, i.views, i.config->>'themeId' AS theme_id, (SELECT count(*)::int FROM rsvps r WHERE r.invitation_id = i.id) AS rsvps, (SELECT max(r.created_at) FROM rsvps r WHERE r.invitation_id = i.id) AS last_rsvp FROM invitations i WHERE i.pro_client_id = $1 ORDER BY i.created_at", [c.id]),
       pool.query(
         `SELECT p.id, (p.data->>'budgetCents')::bigint AS budget,
                 (SELECT COALESCE(sum(b.amount_cents), 0)::bigint FROM planner_budget_items b WHERE b.planner_id = p.id) AS planned,
@@ -278,16 +292,27 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
          FROM planners p WHERE p.pro_client_id = $1 ORDER BY p.created_at`,
         [c.id],
       ),
-      pool.query("SELECT id FROM orders WHERE pro_client_id = $1 AND invitation_id IS NULL ORDER BY created_at", [c.id]),
+      pool.query("SELECT id, COALESCE(draft->>'product', 'invitation') AS product FROM orders WHERE pro_client_id = $1 AND invitation_id IS NULL AND planner_id IS NULL AND album_id IS NULL ORDER BY created_at", [c.id]),
       pool.query("SELECT u.email, a.can_invite, a.can_planner, a.sent_at, (SELECT max(s.expires_at) FROM sessions s WHERE s.user_id = u.id) AS session FROM pro_access a JOIN users u ON u.id = a.user_id WHERE a.client_id = $1 ORDER BY a.sent_at", [c.id]),
       pool.query("SELECT reason, delta_inv, delta_pl, created_at FROM pro_ledger WHERE client_id = $1 ORDER BY created_at DESC LIMIT 10", [c.id]),
+      pool.query(
+        `SELECT a.id, a.slug, a.uploads_open, a.photo_limit, (SELECT count(*)::int FROM album_photos p WHERE p.album_id = a.id) AS photos,
+                (SELECT count(DISTINCT guest_key)::int FROM album_photos p WHERE p.album_id = a.id) AS guests
+         FROM albums a WHERE a.pro_client_id = $1 ORDER BY a.created_at`,
+        [c.id],
+      ),
     ]);
     const themeName = (id: string) => catalog.themes.find((t) => t.manifest.id === id)?.manifest.name ?? "";
     return {
       id: c.id, name: c.name, email: c.email, phone: c.phone, eventType: c.event_type, eventDate: c.event_date ?? "", venue: c.venue, address: c.address, notes: c.notes, archived: c.archived,
-      invitations: inv.rows.map((r) => ({ id: r.id, slug: r.slug, published: r.edit_count >= 1, views: r.views, themeId: r.theme_id ?? "", themeName: themeName(r.theme_id ?? ""), rsvps: r.rsvps, lastRsvp: r.last_rsvp })),
+      invitations: inv.rows.filter((r) => r.tier !== "save_the_date").map((r) => ({ id: r.id, slug: r.slug, published: r.edit_count >= 1, views: r.views, themeId: r.theme_id ?? "", themeName: themeName(r.theme_id ?? ""), rsvps: r.rsvps, lastRsvp: r.last_rsvp })),
       planners: pl.rows.map((r) => ({ id: r.id, budgetPct: Number(r.budget) > 0 ? Math.round((Number(r.planned) / Number(r.budget)) * 100) : null, tasks: r.tasks, tasksDone: r.tasks_done, tables: r.tables, guests: r.guests })),
-      pendingOrders: pend.rows.map((r) => r.id),
+      saveTheDates: inv.rows.filter((r) => r.tier === "save_the_date").map((r) => ({ id: r.id, slug: r.slug, published: r.edit_count >= 1, views: r.views, themeId: r.theme_id ?? "", themeName: themeName(r.theme_id ?? "") })),
+      albums: al.rows.map((r) => ({ id: r.id, slug: r.slug, open: r.uploads_open, photos: r.photos, guests: r.guests, limit: r.photo_limit })),
+      // Acquisti da attivare: l'invito (template), il Save the date (template) e l'album (si apre con un clic).
+      pendingOrders: pend.rows.filter((r) => r.product === "invitation").map((r) => r.id),
+      pendingSaveTheDates: pend.rows.filter((r) => r.product === "savethedate").map((r) => r.id),
+      pendingAlbums: pend.rows.filter((r) => r.product === "album").map((r) => r.id),
       access: acc.rows.map((r) => ({ email: r.email, canInvite: r.can_invite, canPlanner: r.can_planner, sentAt: r.sent_at })),
       activity: log.rows.map((r) => ({ at: r.created_at, what: r.reason })),
       credits: { invitations: s.inv_credits, planners: s.pl_credits },

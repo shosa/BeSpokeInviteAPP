@@ -382,6 +382,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_codes text[];
 ALTER TABLE events ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES users(id) ON DELETE CASCADE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS detail jsonb;
+-- Album di un cliente di uno studio Pro: la coppia con accesso all'invito lo vede e lo gestisce, lo studio resta proprietario.
+ALTER TABLE albums ADD COLUMN IF NOT EXISTS pro_client_id uuid REFERENCES pro_clients(id) ON DELETE SET NULL;
 `;
 
 // Crea lo schema all'avvio. Il lock evita che due istanze lo eseguano insieme.

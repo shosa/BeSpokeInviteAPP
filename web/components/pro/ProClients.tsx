@@ -57,7 +57,9 @@ export function ProClients({ clients, lang, title, limit }: { clients: ProClient
               <th scope="col">{t("Cliente", "Client")}</th>
               <th scope="col">{t("Evento", "Event")}</th>
               <th scope="col">{t("Invito", "Invitation")}</th>
+              <th scope="col">Save the date</th>
               <th scope="col">Planner</th>
+              <th scope="col">Album</th>
               <th scope="col">{t("Risposte", "Replies")}</th>
               <th scope="col">{t("Accesso coppia", "Couple access")}</th>
             </tr>
@@ -73,7 +75,9 @@ export function ProClients({ clients, lang, title, limit }: { clients: ProClient
                 </td>
                 <td data-k={t("Evento", "Event")}><span className="pro-cell"><span>{EVENT_LABEL[c.eventType]?.[lang] ?? c.eventType}</span><small>{c.eventDate ? fmtDate(c.eventDate, en) : t("Data da fissare", "Date to set")}</small></span></td>
                 <td data-k={t("Invito", "Invitation")}>{inv(c)}</td>
+                <td data-k="Save the date">{c.saveTheDate === "online" ? <span className="pro-chip is-ok">{t("Online", "Online")}</span> : c.saveTheDate === "draft" ? <span className="pro-chip is-draft">{t("Bozza", "Draft")}</span> : c.saveTheDate === "todo" ? <span className="pro-chip is-todo">{t("Scegli template", "Pick a template")}</span> : <span className="pro-chip is-none">—</span>}</td>
                 <td data-k="Planner">{c.plannerId ? <span className="pro-chip is-ok">{t("Attivo", "Active")}</span> : <span className="pro-chip is-none">—</span>}</td>
+                <td data-k="Album">{c.album === "active" ? <span className="pro-chip is-ok">{t("Attivo", "Active")}</span> : c.album === "todo" ? <span className="pro-chip is-todo">{t("Da aprire", "To open")}</span> : <span className="pro-chip is-none">—</span>}</td>
                 <td data-k={t("Risposte", "Replies")} style={{ whiteSpace: "nowrap" }}>{c.invitation ? (c.guests ? `${c.invitation.rsvps} / ${c.guests}` : String(c.invitation.rsvps)) : "—"}</td>
                 <td data-k={t("Accesso", "Access")} style={{ whiteSpace: "nowrap", color: "var(--pro-soft)" }}>{c.access ? t("Link inviato", "Link sent") : t("Solo studio", "Studio only")}</td>
               </tr>

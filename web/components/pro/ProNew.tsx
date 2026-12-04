@@ -100,7 +100,7 @@ export function ProNew({ lang, credits, clients, active }: { lang: "it" | "en"; 
         <div className="pro-grid2">
           <label className={`pro-pick${invitation ? " is-on" : ""}${credits.invitations < 1 ? " is-off" : ""}`}>
             <span className="pro-pick-top"><strong>{t("Invito", "Invitation")}</strong><input type="checkbox" checked={invitation} disabled={credits.invitations < 1} onChange={(e) => setInvitation(e.target.checked)} /></span>
-            <p>{t("Tutti i template, anche Premium, con conferma di presenza e BeSpoke AI.", "Every template, Premium included, with RSVP and BeSpoke AI.")}</p>
+            <p>{t("Tutti i template, anche Premium, con conferma di presenza e BeSpoke AI. Comprende il Save the date e l'album fotografico.", "Every template, Premium included, with RSVP and BeSpoke AI. Includes the save the date and the photo album.")}</p>
             <em>{credits.invitations < 1 ? t("Crediti invito esauriti", "No invitation credits left") : t(`1 credito invito · ne restano ${credits.invitations - (invitation ? 1 : 0)}`, `1 invitation credit · ${credits.invitations - (invitation ? 1 : 0)} left`)}</em>
           </label>
           <label className={`pro-pick${planner ? " is-on" : ""}${credits.planners < 1 ? " is-off" : ""}`}>
