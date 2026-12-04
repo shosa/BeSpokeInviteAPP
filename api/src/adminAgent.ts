@@ -24,7 +24,7 @@ const NOT_FOR_AGENT = [/\/themes\/upload$/, /^POST \/api\/admin\/music$/, /\/vie
 
 // Note sulle rotte di scrittura: cosa accetta il corpo (estratte dal codice della console).
 const WRITE_NOTES = `
-- POST /api/admin/users/:id/grant {product: "invitation" (Invito VIP: tutti i template + planner) | "premium" (Invito Premium: tutti i template, senza planner) | "basic" (Invito base: solo template non Premium) | "planner", qty: 1-10, reason: "omaggio"|"rimborso"|"prova"|…, notify: boolean (email con il link)} → acquisto da attivare per il cliente (ordine manuale)
+- POST /api/admin/users/:id/grant {product: "invitation" (Invito VIP: tutti i template + planner, Save the date e album) | "premium" (Invito Premium: tutti i template, senza planner) | "basic" (Invito base: solo template non Premium) | "planner" | "savethedate" | "album", qty: 1-10, reason: "omaggio"|"rimborso"|"prova"|…, notify: boolean (email con il link)} → acquisto da attivare per il cliente (ordine manuale). Rifiutato (409) per gli studi Pro: a loro si danno crediti con /api/admin/pro/:id/credits
 - DELETE /api/admin/pending/:id → toglie un acquisto da attivare non ancora usato
 - POST /api/admin/users/:id/access-link → manda per email il link personale per entrare
 - PATCH /api/admin/users/:id {role?: "admin"|"user", email?: nuova email (valida e non usata da altri), name?: nome} → anche più campi insieme
@@ -39,7 +39,11 @@ const WRITE_NOTES = `
 - PUT /api/admin/assistant {model?, effort?, callLimit?} → impostazioni di BeSpoke AI per i clienti
 - PUT /api/admin/mail {…impostazioni email} ; PUT /api/admin/mail/template {kind, template?, reset?, lang?} ; POST /api/admin/mail/test {to}
 - PUT /api/admin/shopify {…id di varianti e prodotti} ; POST /api/admin/shopify/test
-- POST /api/admin/pro {email, name, notify?} → nuovo studio Pro ; PATCH /api/admin/pro/:id {name?, plan?, suspended?, …} ; POST /api/admin/pro/:id/credits {invitations?, planners?, reason?}
+- POST /api/admin/pro {email, name, notify?} → nuovo studio Pro ; PATCH /api/admin/pro/:id {name?, active?: boolean (false = sospeso), plan?: {invitations, planners, renewDay 1-28, rollover}} ; POST /api/admin/pro/:id/credits {invitations?, planners?, reason?} → crediti in più (o in meno, mai sotto zero)
+- DELETE /api/admin/pro/:id?confirm=<nome esatto dello studio>&products=keep|remove → elimina lo studio Pro con clienti, accessi delle coppie, movimenti e acquisti non attivati; l'account dell'utente resta. products=remove elimina anche inviti, Save the date, planner e album già creati per i clienti (irreversibile), keep (di base) li lascia all'utente. :id = user_id dello studio
+- PATCH /api/admin/users/:id/crm {phone?, source?, notes?, tags?: string[]} → campi CRM del cliente (telefono, provenienza, note interne, etichette)
+- POST /api/admin/events/:key/remind {kind: "activate"|"album"|"access"} → manda al cliente il promemoria (attiva l'acquisto, attiva l'album) o il link per entrare. key = chiave evento da GET /api/admin/events
+- DELETE /api/admin/albums/:id?confirm=<slug>&purchase=keep|remove → elimina l'album con foto e file (purchase=remove toglie anche l'acquisto dell'album) ; PATCH /api/admin/albums/:id {photoLimit?, uploadsOpen?}
 `;
 
 const GLOSSARY = `
@@ -50,7 +54,8 @@ Dominio (Bespoke Invite, inviti digitali su misura):
 - invitations: config = bozza, published_config = versione online; edit_count ≥ 1 = pubblicato (online), slug = link /i/<slug>. status "paid". assistant_calls = richieste BeSpoke AI usate, assistant_bonus = richieste regalate o comprate oltre al limite (callLimit in console).
   config.themeId = template, config.locale = lingua principale, config.extraLocales = lingue tradotte; published_translations = versioni tradotte.
 - rsvps: risposte degli ospiti (answers JSON) per invito. planners e planner_* (guests, tables, budget_items, quotes, tasks, vendors): il planner di un evento, collegato o no a un invito.
-- pro_studios, pro_clients, pro_access: area Pro per wedding planner (studi con crediti, clienti, accesso delle coppie).
+- pro_studios (user_id = utente dello studio, inv_credits, pl_credits, piano mensile), pro_clients (clienti dello studio), pro_access (coppie con accesso: can_invite vale per invito, Save the date e album; can_planner per il planner), pro_ledger (movimenti dei crediti): area Pro per wedding planner. Un credito invito crea anche il Save the date e l'album del cliente (ordini «pro-…», «pro-…-std», «pro-…-album» con pro_client_id). invitations, planners, albums e orders del cliente hanno pro_client_id.
+- Eventi (CRM, GET /api/admin/events): raggruppano per cliente invito, Save the date, planner, album e acquisti da attivare. users.phone, source (provenienza), notes, tags sono i campi CRM.
 - events: registro di eventi (visite, pubblicazioni, acquisti).
 `;
 

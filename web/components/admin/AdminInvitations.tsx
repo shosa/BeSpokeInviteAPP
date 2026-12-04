@@ -10,7 +10,7 @@ import { useCrumbs } from "./crumbs";
 
 // Inviti dei clienti: ricerca, filtri (anche per attività nell'editor), dettaglio con la cronologia delle modifiche,
 // azioni (richieste AI, elimina con conferma dello slug).
-type Row = {
+type Row = { pro?: boolean;
   id: string; slug: string; status: "draft" | "paid"; created_at: string; views: number; edit_count: number; tier?: string | null;
   model: string | null; theme: string | null; title: string | null; user_id: string; email: string; name: string;
   rsvps: number; guests: number;
@@ -131,7 +131,7 @@ export function AdminInvitations({ initialUser, onClearUser, initialOpen, tier, 
                 return (
                   <tr key={r.id} onClick={() => open(r.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") open(r.id); }}>
                     <td><b>{r.title || t("Senza titolo", "Untitled")}</b><small>{r.slug}</small></td>
-                    <td className="hide-sm"><b>{r.name || r.email}</b>{r.name ? <small>{r.email}</small> : null}</td>
+                    <td className="hide-sm"><b>{r.name || r.email}{r.pro && <em className="dt-pro" title="Studio Pro (wedding planner)">PRO</em>}</b>{r.name ? <small>{r.email}</small> : null}</td>
                     <td className="c-st"><span className={`dt-st is-${st[0]}`}>{st[1]}</span></td>
                     <td className="c-date hide-md">{ago(r.last_edit_at, en)}</td>
                     <td className="c-date hide-md">{fmtShort(r.created_at)}</td>

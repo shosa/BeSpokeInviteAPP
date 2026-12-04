@@ -4,6 +4,7 @@ import { isEventType, type Catalog } from "@inviteme/shared";
 import { pool } from "./db";
 import { createAccessToken, currentUser, roleForEmail, type SessionUser } from "./auth";
 import { accessEmail, appUrl, sendMail } from "./mail";
+import { removeAlbumFiles } from "./albums";
 
 // Bespoke Pro: area dei wedding planner. Uno studio è un utente con una riga in pro_studios: ha i suoi clienti
 // (pro_clients) e crea per loro inviti e planner scalando i crediti. La console assegna i crediti a mano o con un
@@ -537,6 +538,49 @@ export function registerProRoutes(app: FastifyInstance, deps: Deps) {
     } finally {
       db.release();
     }
+  });
+
+  // Elimina uno studio Pro: lo studio, i suoi clienti, i movimenti dei crediti, gli accessi dati alle coppie e gli
+  // acquisti non ancora attivati dei clienti. L'account dell'utente resta (torna un cliente normale). Per conferma
+  // serve il nome dello studio. products=remove elimina anche inviti, Save the date, planner e album già creati per i
+  // clienti; products=keep (di base) li lascia nell'account dell'utente come suoi.
+  app.delete<{ Params: { id: string }; Querystring: { confirm?: string; products?: string } }>("/api/admin/pro/:id", async (req, reply) => {
+    if (!(await requireAdmin(req, reply))) return;
+    if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Studio non trovato" });
+    const removeProducts = req.query.products === "remove";
+    const db = await pool.connect();
+    let albumIds: string[] = [];
+    let removed = { clients: 0, pending: 0, invitations: 0, planners: 0, albums: 0 };
+    try {
+      await db.query("BEGIN");
+      const { rows } = await db.query("SELECT user_id, name FROM pro_studios WHERE user_id = $1 FOR UPDATE", [req.params.id]);
+      const s = rows[0];
+      if (!s) { await db.query("ROLLBACK"); return reply.code(404).send({ error: "Studio non trovato" }); }
+      if (String(req.query.confirm ?? "").trim() !== String(s.name).trim()) { await db.query("ROLLBACK"); return reply.code(400).send({ error: "Per confermare scrivi il nome dello studio" }); }
+      const { rows: cl } = await db.query("SELECT id FROM pro_clients WHERE studio_id = $1", [s.user_id]);
+      const ids = cl.map((r) => r.id as string);
+      const pend = await db.query("DELETE FROM orders WHERE pro_client_id = ANY($1::uuid[]) AND invitation_id IS NULL AND planner_id IS NULL AND album_id IS NULL", [ids]);
+      removed = { ...removed, clients: ids.length, pending: pend.rowCount ?? 0 };
+      if (removeProducts && ids.length) {
+        const al = await db.query("DELETE FROM albums WHERE pro_client_id = ANY($1::uuid[]) RETURNING id", [ids]);
+        albumIds = al.rows.map((r) => r.id as string);
+        const pl = await db.query("DELETE FROM planners WHERE pro_client_id = ANY($1::uuid[])", [ids]);
+        const inv = await db.query("DELETE FROM invitations WHERE pro_client_id = ANY($1::uuid[])", [ids]);
+        await db.query("DELETE FROM orders WHERE pro_client_id = ANY($1::uuid[])", [ids]);
+        removed = { ...removed, albums: albumIds.length, planners: pl.rowCount ?? 0, invitations: inv.rowCount ?? 0 };
+      }
+      // Clienti, accessi delle coppie e movimenti se ne vanno con lo studio (ON DELETE CASCADE).
+      await db.query("DELETE FROM pro_studios WHERE user_id = $1", [s.user_id]);
+      await db.query("INSERT INTO events (type, invitation_id, user_id, detail) VALUES ('admin_delete_pro_studio', NULL, $1, $2)", [s.user_id, JSON.stringify({ name: s.name, ...removed, by: (await currentUser(req))?.email ?? null })]);
+      await db.query("COMMIT");
+    } catch (e) {
+      await db.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    } finally {
+      db.release();
+    }
+    for (const id of albumIds) await removeAlbumFiles(id).catch(() => undefined);
+    return { ok: true, removed };
   });
 
   // Rinnovi mensili: all'avvio e poi ogni ora.

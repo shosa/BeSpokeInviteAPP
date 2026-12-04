@@ -31,6 +31,7 @@ export type OrderDetail = {
   user_id: string | null;
   email: string | null;
   user_name: string | null;
+  pro?: boolean;
   planner_id?: string | null;
   manual_at?: string | null;
   owner_id?: string | null;
@@ -171,7 +172,7 @@ export function AdminOrders({ go, openId, onOpen }: { go?: Go; openId?: string; 
                 return (
                   <tr key={g.key} onClick={() => onOpen(g.first.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(g.first.id); }}>
                     <td className="c-date"><time dateTime={o.created_at}>{fmtShort(o.created_at)}</time></td>
-                    <td className="c-who"><b>{o.user_name || o.email || "–"}</b>{o.user_name && o.email ? <small>{o.email}</small> : null}</td>
+                    <td className="c-who"><b>{o.user_name || o.email || "–"}{o.pro && <em className="dt-pro" title="Studio Pro (wedding planner)">PRO</em>}</b>{o.user_name && o.email ? <small>{o.email}</small> : null}</td>
                     <td className="c-prod">{g.items.map((x) => <span key={x.id} className={`dt-tag is-${x.product ?? "invitation"}`}>{productOf(x, t)}</span>)}</td>
                     <td className="hide-md dt-ellip">{inv?.title ?? <span className="dt-muted">–</span>}</td>
                     <td className="c-src hide-sm"><span className="dt-muted">{isManual(o) ? t("A mano", "By hand") : o.source === "shopify" ? "Shopify" : t("Prova", "Test")}</span></td>

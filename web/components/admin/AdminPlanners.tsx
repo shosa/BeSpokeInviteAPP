@@ -7,7 +7,7 @@ import { fmtDate, fmtShort } from "./format";
 import type { Go } from "./types";
 import { useCrumbs } from "./crumbs";
 
-type Row = { id: string; title: string; event_date: string | null; venue: string; created_at: string; invitation_id: string | null; invitation_title: string | null; user_id: string; name: string; email: string; guests: number; tasks: number; tasks_done: number };
+type Row = { pro?: boolean; id: string; title: string; event_date: string | null; venue: string; created_at: string; invitation_id: string | null; invitation_title: string | null; user_id: string; name: string; email: string; guests: number; tasks: number; tasks_done: number };
 
 // Planner dei clienti: tabella compatta; un clic apre la pagina del planner (/admin/planners/<id>).
 export function AdminPlanners({ go, openId, onOpen }: { go: Go; openId?: string; onOpen: (id: string | undefined) => void }) {
@@ -96,7 +96,7 @@ export function AdminPlanners({ go, openId, onOpen }: { go: Go; openId?: string;
                 return (
                   <tr key={p.id} onClick={() => onOpen(p.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(p.id); }}>
                     <td><b>{p.title || t("Senza titolo", "Untitled")}</b>{p.venue ? <small>{p.venue}</small> : null}</td>
-                    <td className="hide-sm"><b>{p.name || p.email}</b>{p.name ? <small>{p.email}</small> : null}</td>
+                    <td className="hide-sm"><b>{p.name || p.email}{p.pro && <em className="dt-pro" title="Studio Pro (wedding planner)">PRO</em>}</b>{p.name ? <small>{p.email}</small> : null}</td>
                     <td className="c-date">{p.event_date ?? <span className="dt-muted">–</span>}</td>
                     <td className="hide-md dt-ellip">{p.invitation_id ? p.invitation_title || t("senza titolo", "untitled") : <span className="dt-muted">–</span>}</td>
                     <td className="c-num hide-sm">{p.guests}</td>

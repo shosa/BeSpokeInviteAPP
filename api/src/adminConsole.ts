@@ -79,7 +79,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     if (!(await requireAdmin(req, reply))) return;
     if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Utente non trovato" });
     const id = req.params.id;
-    const { rows: users } = await pool.query("SELECT id, email, name, role, created_at, phone, source, notes, tags FROM users WHERE id = $1", [id]);
+    const { rows: users } = await pool.query("SELECT id, email, name, role, created_at, phone, source, notes, tags, EXISTS (SELECT 1 FROM pro_studios ps WHERE ps.user_id = users.id) AS pro FROM users WHERE id = $1", [id]);
     if (!users[0]) return reply.code(404).send({ error: "Utente non trovato" });
     const [invitations, planners, pending, orders, albums] = await Promise.all([
       pool.query(`SELECT i.id, i.slug, i.status, i.tier, i.edit_count, i.views, i.created_at, i.config->>'themeId' AS theme,
@@ -110,6 +110,10 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
   app.post<{ Params: { id: string } }>("/api/admin/users/:id/grant", async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return;
     if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Utente non trovato" });
+    // Uno studio Pro non riceve acquisti a mano: lavora a crediti, che si assegnano dalla sezione Wedding planner (Pro).
+    if ((await pool.query("SELECT 1 FROM pro_studios WHERE user_id = $1", [req.params.id])).rows[0]) {
+      return reply.code(409).send({ error: "Questo cliente è uno studio Pro: assegna i crediti dalla sezione Wedding planner (Pro)" });
+    }
     const b = (req.body ?? {}) as { product?: unknown; qty?: unknown; reason?: unknown; notify?: unknown };
     // invitation: Invito VIP (tutti i template, include il planner); premium: Invito Premium (tutti i template, senza
     // planner; solo dalla console); basic: invito base (solo template non Premium, senza planner); planner: solo il planner.
@@ -181,7 +185,8 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
               i.config->'event'->>'title' AS invitation_title, u.id AS user_id, u.name, u.email,
               (SELECT count(*)::int FROM planner_guests g WHERE g.planner_id = p.id) AS guests,
               (SELECT count(*)::int FROM planner_tasks t WHERE t.planner_id = p.id) AS tasks,
-              (SELECT count(*)::int FROM planner_tasks t WHERE t.planner_id = p.id AND t.done) AS tasks_done
+              (SELECT count(*)::int FROM planner_tasks t WHERE t.planner_id = p.id AND t.done) AS tasks_done,
+              (p.pro_client_id IS NOT NULL OR EXISTS (SELECT 1 FROM pro_studios ps WHERE ps.user_id = p.user_id)) AS pro
        FROM planners p JOIN users u ON u.id = p.user_id LEFT JOIN invitations i ON i.id = p.invitation_id
        ${q ? "WHERE p.title ILIKE $1 OR u.email ILIKE $1 OR u.name ILIKE $1 OR p.id::text = $2" : ""}
        ORDER BY p.created_at DESC LIMIT 200`,

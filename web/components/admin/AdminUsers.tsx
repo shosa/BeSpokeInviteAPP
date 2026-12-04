@@ -7,11 +7,12 @@ import { fmtDate, fmtShort } from "./format";
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
 import { CrmFields } from "./CrmFields";
+import { PackBadge } from "../ui/PackBadge";
 import { useCrumbs } from "./crumbs";
 
-type UserRow = { id: string; email: string; name: string; role: string; invitations: number; live: number; save_the_dates: number; planners: number; albums?: number; pending: number; last_order_at: string | null; created_at: string };
+type UserRow = { id: string; email: string; name: string; role: string; pro?: boolean; invitations: number; live: number; save_the_dates: number; planners: number; albums?: number; pending: number; last_order_at: string | null; created_at: string };
 type Detail = {
-  user: { id: string; email: string; name: string; role: string; created_at: string; phone: string; source: string; notes: string; tags: string[] };
+  user: { id: string; email: string; name: string; role: string; pro?: boolean; created_at: string; phone: string; source: string; notes: string; tags: string[] };
   invitations: { id: string; slug: string; status: string; tier: string | null; edit_count: number; views: number; created_at: string; theme: string | null; title: string | null; event_date: string | null; rsvps: number; assistant_calls: number; assistant_limit: number; live: boolean }[];
   planners: { id: string; title: string; event_date: string | null; invitation_id: string | null; created_at: string; tasks: number; tasks_done: number }[];
   pending: { id: string; created_at: string; product: string; plan?: string; manual: { reason: string } | null }[];
@@ -29,7 +30,7 @@ const REASONS: { id: string; it: string; en: string }[] = [
 // Clienti: tabella fitta con filtri, ricerca e ordinamento; un clic apre la scheda (indirizzo /admin/clienti/<id>).
 type UFilter = "tutti" | "attivare" | "online" | "senza" | "admin";
 type SortKey = "name" | "invitations" | "pending" | "last_order_at" | "created_at";
-export function AdminUsers({ openId, onOpen, onOpenInvitations }: { openId?: string; onOpen: (id: string | undefined) => void; onOpenInvitations: (userId: string) => void }) {
+export function AdminUsers({ openId, onOpen, onOpenInvitations, onOpenStudio }: { openId?: string; onOpen: (id: string | undefined) => void; onOpenInvitations: (userId: string) => void; onOpenStudio?: (userId: string) => void }) {
   const en = useLang() === "en";
   const t = (it: string, eng: string) => (en ? eng : it);
   const [rows, setRows] = useState<UserRow[] | null>(null);
@@ -58,7 +59,7 @@ export function AdminUsers({ openId, onOpen, onOpenInvitations }: { openId?: str
     return [...list].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (sort.desc ? -1 : 1); });
   }, [rows, query, filter, sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (openId) return <CustomerCard id={openId} onBack={() => { onOpen(undefined); load(); }} onOpenInvitations={onOpenInvitations} />;
+  if (openId) return <CustomerCard id={openId} onBack={() => { onOpen(undefined); load(); }} onOpenInvitations={onOpenInvitations} onOpenStudio={onOpenStudio} />;
   if (rows === null) return <p className="hint">{t("Caricamento…", "Loading…")}</p>;
 
   const Th = ({ k, children, className = "" }: { k: SortKey; children: React.ReactNode; className?: string }) => (
@@ -108,7 +109,7 @@ export function AdminUsers({ openId, onOpen, onOpenInvitations }: { openId?: str
                   <td className="c-who">
                     <div className="dt-whobox">
                       <span className="dt-av" aria-hidden="true">{initials(u.name || u.email)}</span>
-                      <span className="dt-who"><b>{u.name || u.email}{u.role === "admin" && <em className="dt-role">Admin</em>}</b>{u.name ? <small>{u.email}</small> : null}</span>
+                      <span className="dt-who"><b>{u.name || u.email}{u.role === "admin" && <em className="dt-role">Admin</em>}{u.pro && <em className="dt-pro" title="Studio Pro (wedding planner)">PRO</em>}</b>{u.name ? <small>{u.email}</small> : null}</span>
                     </div>
                   </td>
                   <td className="c-prods">
@@ -133,7 +134,7 @@ export function AdminUsers({ openId, onOpen, onOpenInvitations }: { openId?: str
 
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 
-function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: () => void; onOpenInvitations: (userId: string) => void }) {
+function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: string; onBack: () => void; onOpenInvitations: (userId: string) => void; onOpenStudio?: (userId: string) => void }) {
   const en = useLang() === "en";
   const t = (it: string, eng: string) => (en ? eng : it);
   const [d, setD] = useState<Detail | null>(null);
@@ -209,7 +210,7 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
       <header className="dt-card cu2-head">
         <span className="dt-av is-big" aria-hidden="true">{initials(u.name || u.email)}</span>
         <div className="cu2-id">
-          <h2>{u.name || u.email}{u.role === "admin" && <em className="dt-role">Admin</em>}</h2>
+          <h2>{u.name || u.email}{u.role === "admin" && <em className="dt-role">Admin</em>}{u.pro && <em className="dt-pro" title="Studio Pro (wedding planner)">PRO</em>}</h2>
           <p>{u.email} · {t(`cliente dal ${fmtShort(u.created_at)}`, `customer since ${fmtShort(u.created_at)}`)} · <CopyId value={u.id} keep={8} /></p>
         </div>
         <div className="cu2-acts">
@@ -310,10 +311,16 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
       <div className="cu2-two">
         <section className="dt-card cu2-grant">
           <h3 className="dt-h">{t("Assegna un acquisto", "Assign a purchase")}</h3>
+          {u.pro ? (
+            <>
+              <p className="dt-note cu2-pro-hint">{t("Questo cliente è uno studio Pro: non riceve acquisti a mano, lavora a crediti. Crediti, piano mensile e movimenti si gestiscono dalla scheda dello studio.", "This customer is a Pro studio: it doesn't get purchases by hand, it works with credits. Credits, monthly plan and activity are managed from the studio's page.")}</p>
+              {onOpenStudio && <button type="button" className="dt-btn is-primary" onClick={() => onOpenStudio(u.id)}>{t("Apri lo studio", "Open the studio")}</button>}
+            </>
+          ) : (<>
           <p className="dt-note">{t("Compare nella sua area come «da attivare». Non entra negli ordini di Shopify.", "It appears in their account as «to activate». It doesn't go into Shopify orders.")}</p>
           <div className="cu2-prod" role="radiogroup" aria-label={t("Prodotto", "Product")}>
             {PRODUCTS.map(([v, label, hint]) => (
-              <button key={v} type="button" role="radio" aria-checked={product === v} className={product === v ? "is-on" : ""} onClick={() => setProduct(v)} title={hint}><b>{label}</b><small>{hint}</small></button>
+              <button key={v} type="button" role="radio" aria-checked={product === v} className={product === v ? "is-on" : ""} onClick={() => setProduct(v)} title={hint}><b>{label}{v === "invitation" && <PackBadge items={t("Invito + planner + Save the date + album fotografico", "Invitation + planner + save the date + photo album")} />}</b><small>{hint}</small></button>
             ))}
           </div>
           <div className="cu2-row">
@@ -322,6 +329,7 @@ function CustomerCard({ id, onBack, onOpenInvitations }: { id: string; onBack: (
           </div>
           <label className="cu2-check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t("Manda l'email con il link per attivarlo", "Send the email with the link to activate it")}</label>
           <button type="button" className="dt-btn is-primary" disabled={busy} onClick={grant}>{t("Assegna", "Assign")}</button>
+        </>)}
         </section>
 
         <section className="dt-card">

@@ -1878,7 +1878,8 @@ export async function buildApp() {
               o.draft->'manual'->>'at' AS manual_at, o.user_id AS owner_id,
               o.invitation_id, i.slug, i.status AS invitation_status, i.order_ref, i.config->>'title' AS title,
               i.edit_count, i.assistant_calls, i.assistant_bonus,
-              u.id AS user_id, u.email, u.name AS user_name
+              u.id AS user_id, u.email, u.name AS user_name,
+              (o.pro_client_id IS NOT NULL OR EXISTS (SELECT 1 FROM pro_studios ps WHERE ps.user_id = u.id)) AS pro
        FROM orders o
        LEFT JOIN invitations i ON i.id = o.invitation_id
        LEFT JOIN users u ON u.id = COALESCE(i.user_id, o.user_id)
@@ -1891,7 +1892,7 @@ export async function buildApp() {
     if (!(await requireAdmin(req, reply))) return;
     const { rows } = await pool.query(
       // Conteggi per la tabella dei clienti: inviti (online), Save the date, planner, acquisti da attivare.
-      `SELECT u.id, u.email, u.name, u.role, u.created_at,
+      `SELECT u.id, u.email, u.name, u.role, u.created_at, EXISTS (SELECT 1 FROM pro_studios ps WHERE ps.user_id = u.id) AS pro,
               (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id AND i.tier IS DISTINCT FROM 'save_the_date') AS invitations,
               (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id AND i.tier IS DISTINCT FROM 'save_the_date' AND i.edit_count >= 1) AS live,
               (SELECT count(*)::int FROM invitations i WHERE i.user_id = u.id AND i.tier = 'save_the_date') AS save_the_dates,

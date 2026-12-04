@@ -99,6 +99,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
   const [openPlanner, setOpenPlanner] = useState<string | undefined>(start.tab === "planner" ? start.id : undefined);
   const [openAlbum, setOpenAlbum] = useState<string | undefined>(start.tab === "album" ? start.id : undefined);
   const [openEvent, setOpenEvent] = useState<string | undefined>(start.tab === "eventi" ? start.id : undefined);
+  const [openStudio, setOpenStudio] = useState<string | undefined>(start.tab === "pro" ? start.id : undefined);
   const [eventView, setEventView] = useState<View | undefined>(undefined);
   const [crumbs, setCrumbs] = useState<Crumb[] | null>(null);
   const [counts, setCounts] = useState<Partial<Record<Tab | "pending", number>>>({});
@@ -114,6 +115,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
       setOpenPlanner(next === "planner" ? id : undefined);
       setOpenAlbum(next === "album" ? id : undefined);
       setOpenEvent(next === "eventi" ? id : undefined);
+      setOpenStudio(next === "pro" ? id : undefined);
       setInvitationId(next === "inviti" || next === "savethedate" ? id : undefined);
       setClientId(undefined);
       setSearching(false);
@@ -171,6 +173,7 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
     if (next === "ordini") setOpenOrder(target?.orderId);
     if (next === "planner") setOpenPlanner(target?.plannerId);
     if (next === "album") setOpenAlbum(target?.albumId);
+    if (next === "pro") setOpenStudio(target?.userId);
     if (next === "eventi") { setOpenEvent(target?.eventKey); setEventView(target?.view as View | undefined); }
     if (next === "savethedate") setInvitationId(target?.invitationId);
     if (next === "inviti") { setClientId(target?.userId); setInvitationId(target?.invitationId); }
@@ -252,12 +255,12 @@ export function AdminConsole({ initialPath = [] }: { initialPath?: string[] }) {
           {tab === "panoramica" && <AdminOverview go={go} />}
           {tab === "eventi" && <AdminEvents go={go} openKey={openEvent} initialView={eventView} onOpen={(key) => { setOpenEvent(key); pushPath("eventi", key); window.scrollTo({ top: 0 }); }} />}
           {tab === "ordini" && <AdminOrders go={go} openId={openOrder} onOpen={(id) => { setOpenOrder(id); pushPath("ordini", id); window.scrollTo({ top: 0 }); }} />}
-          {tab === "clienti" && <AdminUsers openId={openUser} onOpen={openCustomer} onOpenInvitations={(id) => go("inviti", { userId: id })} />}
+          {tab === "clienti" && <AdminUsers openId={openUser} onOpen={openCustomer} onOpenInvitations={(id) => go("inviti", { userId: id })} onOpenStudio={(id) => { setOpenStudio(id); pushPath("pro", id); setTab("pro"); window.scrollTo({ top: 0 }); }} />}
           {tab === "inviti" && <AdminInvitations initialUser={clientId} onClearUser={() => setClientId(undefined)} initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("inviti", id); }} />}
           {tab === "savethedate" && <AdminInvitations key="std" tier="save_the_date" initialOpen={invitationId} go={go} onOpenChange={(id) => { setInvitationId(id); pushPath("savethedate", id); }} />}
           {tab === "album" && <AdminAlbums go={go} openId={openAlbum} onOpen={(id) => { setOpenAlbum(id); pushPath("album", id); window.scrollTo({ top: 0 }); }} />}
           {tab === "planner" && <AdminPlanners go={go} openId={openPlanner} onOpen={(id) => { setOpenPlanner(id); pushPath("planner", id); window.scrollTo({ top: 0 }); }} />}
-          {tab === "pro" && <AdminPro />}
+          {tab === "pro" && <AdminPro openId={openStudio} />}
           {tab === "template" && (catalog ? <ThemesAdmin key="inv" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind !== "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
           {tab === "template-std" && (catalog ? <ThemesAdmin key="std" kind="savethedate" catalog={{ ...catalog, themes: catalog.themes.filter((x) => x.manifest.kind === "savethedate") }} onChanged={reload} /> : <p className="hint">{tt("Caricamento…", "Loading…")}</p>)}
           {tab === "musica" && <MusicLibrary tracks={catalog?.music ?? []} onChange={reload} />}

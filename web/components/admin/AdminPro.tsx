@@ -19,7 +19,7 @@ type Detail = Studio & { ledger: { at: string; what: string; invitations: number
 const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "·";
 
 // Wedding planner (Bespoke Pro): studi, crediti assegnati a mano, piano mensile e movimenti. Il pagamento è fuori dal sito.
-export function AdminPro() {
+export function AdminPro({ openId }: { openId?: string } = {}) {
   const en = useLang() === "en";
   const t = (it: string, eng: string) => (en ? eng : it);
   const [list, setList] = useState<Studio[] | null>(null);
@@ -30,11 +30,13 @@ export function AdminPro() {
   const [nw, setNw] = useState({ email: "", name: "", notify: true });
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmName, setConfirmName] = useState("");
+  const [products, setProducts] = useState<"keep" | "remove">("keep");
 
   const load = useCallback(async () => {
     const rows = (await fetch("/api/admin/pro").then((r) => (r.ok ? r.json() : [])).catch(() => [])) as Studio[];
     setList(rows);
-    setSel((cur) => cur ?? rows[0]?.id ?? null);
+    setSel((cur) => cur ?? (openId && rows.some((r) => r.id === openId) ? openId : rows[0]?.id ?? null));
   }, []);
   const loadDetail = useCallback(async (id: string) => {
     const x = (await fetch(`/api/admin/pro/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as Detail | null;
@@ -71,6 +73,21 @@ export function AdminPro() {
     e.preventDefault();
     const out = await send("/api/admin/pro", "POST", nw, t("Studio aggiunto", "Studio added"));
     if (out?.id) { setAdding(false); setNw({ email: "", name: "", notify: true }); setSel(out.id); }
+  }
+  // Elimina lo studio: clienti, accessi, movimenti e acquisti non attivati; con «remove» anche i prodotti dei clienti.
+  async function removeStudio() {
+    if (!d) return;
+    setBusy(true);
+    const res = await fetch(`/api/admin/pro/${d.id}?confirm=${encodeURIComponent(confirmName)}&products=${products}`, { method: "DELETE" });
+    const out = (await res.json().catch(() => ({}))) as { error?: string };
+    setBusy(false);
+    if (!res.ok) return toast.error(out.error ?? t("Eliminazione non riuscita", "Delete failed"));
+    toast.success(t(`Studio «${d.name}» eliminato`, `Studio «${d.name}» deleted`));
+    setConfirmName("");
+    setProducts("keep");
+    setD(null);
+    setSel(null);
+    await load();
   }
   async function accessLink() {
     if (!d) return;
@@ -154,6 +171,16 @@ export function AdminPro() {
               </p>
               <button type="submit" className="btn solid small" disabled={busy} style={{ alignSelf: "flex-start" }}>{t("Salva piano", "Save plan")}</button>
             </form>
+            </Fold>
+
+            <Fold className="apro-card apro-danger" title={t("Elimina studio", "Delete studio")} summary={t("irreversibile", "irreversible")}>
+              <p className="hint" style={{ margin: 0 }}>{t(`Vanno via lo studio, i suoi ${d.clients} clienti, gli accessi dati alle coppie, i movimenti dei crediti e gli acquisti non ancora attivati. L'account ${d.email} resta, come cliente normale.`, `The studio, its ${d.clients} clients, couple access, credit activity and unactivated purchases are removed. The ${d.email} account stays, as a normal customer.`)}</p>
+              <div className="alb-adm-choice" role="radiogroup" aria-label={t("Prodotti dei clienti", "Client products")}>
+                <label><input type="radio" name="apro-products" checked={products === "keep"} onChange={() => setProducts("keep")} />{t("Lascia inviti, Save the date, planner e album già creati nell'account dello studio", "Keep invitations, save the dates, planners and albums already created in the studio's account")}</label>
+                <label><input type="radio" name="apro-products" checked={products === "remove"} onChange={() => setProducts("remove")} />{t("Elimina anche quelli, con risposte e foto", "Delete those too, with replies and photos")}</label>
+              </div>
+              <label className="apro-field">{t(`Per confermare scrivi «${d.name}»`, `To confirm type «${d.name}»`)}<input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} placeholder={d.name} /></label>
+              <button type="button" className="btn solid small apro-del" disabled={busy || confirmName.trim() !== d.name.trim()} onClick={removeStudio} style={{ alignSelf: "flex-start" }}>{t("Elimina definitivamente", "Delete permanently")}</button>
             </Fold>
 
             <Fold className="apro-card" title={t("Movimenti dei crediti", "Credit activity")} summary={String(d.ledger.length)}>

@@ -8,7 +8,7 @@ import { fmtDate, fmtShort } from "./format";
 import type { Go } from "./types";
 import { useCrumbs } from "./crumbs";
 
-type Row = {
+type Row = { pro?: boolean;
   id: string; slug: string; url: string; title: string; event_date: string | null; photo_limit: number; uploads_open: boolean; guest_gallery: boolean; created_at: string;
   user_id: string; email: string; name: string; photos: number; guests: number; bytes: number; last_upload: string | null; invitation_id: string | null; planner_id: string | null;
 };
@@ -68,7 +68,7 @@ export function AdminAlbums({ go, openId, onOpen }: { go: Go; openId?: string; o
               {rows.map((r) => (
                 <tr key={r.id} onClick={() => onOpen(r.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(r.id); }}>
                   <td><b>{r.title || t("Senza titolo", "Untitled")}</b><small>{[r.event_date, r.invitation_id ? t("collegato a un invito", "linked to an invitation") : r.planner_id ? t("collegato a un planner", "linked to a planner") : null].filter(Boolean).join(" · ") || "—"}</small></td>
-                  <td className="hide-sm"><b>{r.name || r.email}</b>{r.name ? <small>{r.email}</small> : null}</td>
+                  <td className="hide-sm"><b>{r.name || r.email}{r.pro && <em className="dt-pro" title="Studio Pro (wedding planner)">PRO</em>}</b>{r.name ? <small>{r.email}</small> : null}</td>
                   <td className="c-num">{r.photos} / {r.photo_limit ? r.photo_limit : <InfinityIcon size={13} aria-label={t("illimitato", "unlimited")} />}</td>
                   <td className="c-num hide-sm">{r.guests}</td>
                   <td className="c-num hide-md">{fmtBytes(r.bytes)}</td>

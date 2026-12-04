@@ -18,7 +18,7 @@ type Stage = "todo" | "prep" | "live" | "active" | "done";
 type P = "invitation" | "savethedate" | "planner" | "album";
 export type EventRow = {
   key: string; title: string; type: string; date: string | null; venue: string;
-  customer: { id: string; name: string; email: string; phone: string; source: string; tags: string[] };
+  customer: { id: string; name: string; email: string; phone: string; source: string; tags: string[]; pro?: boolean };
   products: Record<P, State>; stage: Stage; spentCents: number; discountCodes: string[]; createdAt: string; pendingSince: string | null;
   lastActivity: string | null; rsvps: number; people: number; idleSince: string | null;
 };
@@ -206,7 +206,7 @@ export function AdminEvents({ go, openKey, onOpen, initialView }: { go: Go; open
                     <td className="c-sel" onClick={(x) => x.stopPropagation()}><input type="checkbox" checked={sel.has(e.key)} aria-label={t("Scegli evento", "Select event")} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(e.key)) n.delete(e.key); else n.add(e.key); return n; })} /></td>
                     <td className="c-ev"><b>{e.title || (e.stage === "todo" ? t("Acquisto da attivare", "Purchase to activate") : t("Senza titolo", "Untitled"))}</b><small>{[typeName(e.type, en), e.venue].filter(Boolean).join(" · ")}</small></td>
                     <td className="c-date">{e.date ? <><b>{dayLabel(e.date, en)}</b><small>{relDays(e.date, en)}</small></> : <span className="dt-muted">—</span>}</td>
-                    <td className="c-who hide-sm"><b>{e.customer.name || e.customer.email}</b><small>{[e.customer.email, e.customer.phone].filter(Boolean).join(" · ")}</small></td>
+                    <td className="c-who hide-sm"><b>{e.customer.name || e.customer.email}{e.customer.pro && <em className="dt-pro" title="Studio Pro (wedding planner)">PRO</em>}</b><small>{[e.customer.email, e.customer.phone].filter(Boolean).join(" · ")}</small></td>
                     <td className="c-prods"><ProductChips p={e.products} en={en} /></td>
                     <td className="c-stage hide-sm"><StageDot s={e.stage} en={en} /></td>
                     <td className="c-src hide-md">{e.customer.source || <span className="dt-muted">—</span>}{e.customer.tags.length > 0 && <small>{e.customer.tags.join(" · ")}</small>}</td>

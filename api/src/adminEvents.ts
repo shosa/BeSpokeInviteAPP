@@ -29,7 +29,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY = 86_400_000;
 
-type UserRow = { id: string; email: string; name: string; role: string; phone: string; source: string; notes: string; tags: string[]; created_at: Date };
+type UserRow = { id: string; email: string; name: string; role: string; pro: boolean; phone: string; source: string; notes: string; tags: string[]; created_at: Date };
 type InvRow = {
   id: string; slug: string; user_id: string; tier: string; edit_count: number; views: number; created_at: Date; last_published_at: Date | null; last_edit_at: Date | null;
   theme: string | null; title: string | null; event_date: string | null; venue: string | null; address: string | null; event_type: string | null; locale: string | null;
@@ -41,7 +41,7 @@ type OrdRow = { id: string; user_id: string | null; invitation_id: string | null
 
 export type CrmEvent = {
   key: string; userId: string; title: string; type: string; date: string | null; venue: string;
-  customer: { id: string; name: string; email: string; phone: string; source: string; tags: string[] };
+  customer: { id: string; name: string; email: string; phone: string; source: string; tags: string[]; pro: boolean };
   products: Record<Product, State>; stage: Stage; spentCents: number; discountCodes: string[]; createdAt: string; pendingSince: string | null;
   inv?: InvRow; std?: InvRow; pl?: PlRow; al?: AlRow; pending: OrdRow[]; orders: OrdRow[]; lastActivity: string | null;
 };
@@ -56,7 +56,7 @@ const typeLabel = (id: string) => EVENT_TYPES.find((e) => e.id === id)?.label ??
 
 async function loadAll() {
   const [users, invs, pls, als, ords] = await Promise.all([
-    pool.query<UserRow>("SELECT id, email, name, role, phone, source, notes, tags, created_at FROM users"),
+    pool.query<UserRow>("SELECT u.id, u.email, u.name, u.role, u.phone, u.source, u.notes, u.tags, u.created_at, EXISTS (SELECT 1 FROM pro_studios ps WHERE ps.user_id = u.id) AS pro FROM users u"),
     pool.query<InvRow>(`SELECT i.id, i.slug, i.user_id, i.tier, i.edit_count, i.views, i.created_at, i.last_published_at, i.last_edit_at,
         i.config->>'themeId' AS theme, i.config->'event'->>'title' AS title, i.config->'event'->>'eventDate' AS event_date,
         i.config->'event'->>'venue' AS venue, i.config->'event'->>'address' AS address, i.config->>'eventType' AS event_type,
@@ -183,7 +183,7 @@ export async function buildEvents(): Promise<CrmEvent[]> {
     const venue = [e.inv?.venue, e.inv?.address, e.pl?.venue, e.al?.venue, e.std?.venue].find((v) => v && v.trim()) ?? "";
     return [{
       key: e.key, userId: u.id, title, type, date, venue,
-      customer: { id: u.id, name: u.name, email: u.email, phone: u.phone, source: u.source, tags: u.tags ?? [] },
+      customer: { id: u.id, name: u.name, email: u.email, phone: u.phone, source: u.source, tags: u.tags ?? [], pro: Boolean(u.pro) },
       products, stage,
       spentCents: orders.reduce((s, o) => s + (Number(o.amount_cents) || 0), 0),
       discountCodes: [...new Set(orders.flatMap((o) => o.discount_codes ?? []))],

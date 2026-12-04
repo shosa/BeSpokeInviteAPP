@@ -200,7 +200,8 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
               (SELECT count(*)::int FROM album_photos p WHERE p.album_id = a.id) AS photos,
               (SELECT count(DISTINCT guest_key)::int FROM album_photos p WHERE p.album_id = a.id) AS guests,
               (SELECT COALESCE(sum(bytes), 0)::bigint FROM album_photos p WHERE p.album_id = a.id) AS bytes,
-              (SELECT max(created_at) FROM album_photos p WHERE p.album_id = a.id) AS last_upload
+              (SELECT max(created_at) FROM album_photos p WHERE p.album_id = a.id) AS last_upload,
+              (a.pro_client_id IS NOT NULL OR EXISTS (SELECT 1 FROM pro_studios ps WHERE ps.user_id = a.user_id)) AS pro
        FROM albums a JOIN users u ON u.id = a.user_id
        ${q ? "WHERE a.title ILIKE $1 OR u.email ILIKE $1 OR u.name ILIKE $1 OR a.slug = $2 OR a.id::text = $2" : ""}
        ORDER BY a.created_at DESC LIMIT 500`,

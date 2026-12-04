@@ -1,5 +1,6 @@
 "use client";
 
+import { PackBadge } from "@/components/ui/PackBadge";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { EVENT_TYPES, type EventType } from "@inviteme/shared";
@@ -99,7 +100,7 @@ export function ProNew({ lang, credits, clients, active }: { lang: "it" | "en"; 
         <h2 id="pn3" className="pro-h2">{mode === "new" ? t("3 · Cosa preparare", "3 · What to prepare") : t("2 · Cosa preparare", "2 · What to prepare")}</h2>
         <div className="pro-grid2">
           <label className={`pro-pick${invitation ? " is-on" : ""}${credits.invitations < 1 ? " is-off" : ""}`}>
-            <span className="pro-pick-top"><strong>{t("Invito", "Invitation")}</strong><input type="checkbox" checked={invitation} disabled={credits.invitations < 1} onChange={(e) => setInvitation(e.target.checked)} /></span>
+            <span className="pro-pick-top"><strong>{t("Invito", "Invitation")} <PackBadge items={t("Invito + Save the date + album fotografico", "Invitation + save the date + photo album")} /></strong><input type="checkbox" checked={invitation} disabled={credits.invitations < 1} onChange={(e) => setInvitation(e.target.checked)} /></span>
             <p>{t("Tutti i template, anche Premium, con conferma di presenza e BeSpoke AI. Comprende il Save the date e l'album fotografico.", "Every template, Premium included, with RSVP and BeSpoke AI. Includes the save the date and the photo album.")}</p>
             <em>{credits.invitations < 1 ? t("Crediti invito esauriti", "No invitation credits left") : t(`1 credito invito · ne restano ${credits.invitations - (invitation ? 1 : 0)}`, `1 invitation credit · ${credits.invitations - (invitation ? 1 : 0)} left`)}</em>
           </label>

@@ -1820,3 +1820,7 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; max-width: 100%; }
 .tlp { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; display: block; }
 .tlp iframe { position: absolute; left: 50%; top: 50%; border: 0; transform-origin: 50% 50%; pointer-events: none; background: transparent; }
 .act-grid-phone .tlp { inset: 5px; border-radius: 18px; }
+
+/* Segno «PACK»: pulsanti che aggiungono più prodotti insieme (Invito VIP, credito invito dello studio). */
+.pack-badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: #f3e6cf; color: #6b4a15; font: 600 10px/1.6 var(--font-text, system-ui), sans-serif; letter-spacing: 0.06em; vertical-align: 1px; white-space: nowrap; }
+.pack-badge.is-on-dark { background: rgba(255, 255, 255, 0.22); color: inherit; }

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { EVENT_TYPES, type EventType } from "@inviteme/shared";
 import { AddressField } from "@/components/builder/AddressField";
 import { ShareLinkButton } from "@/components/account/ShareLinkButton";
+import { PackBadge } from "@/components/ui/PackBadge";
 import { EVENT_LABEL, fmtDate } from "./format";
 import { initials, type ProClientDetail } from "./types";
 
@@ -148,7 +149,7 @@ export function ProClient({ c, lang, appUrl, active }: { c: ProClientDetail; lan
             <span className="pro-h2">{t("Invito", "Invitation")}</span>
             <h3>{t("Nessun invito", "No invitation")}</h3>
             <p>{t(`Crea l'invito di questo cliente: usa 1 credito invito (ne hai ${c.credits.invitations}) e comprende anche Save the date e album fotografico.`, `Create this client's invitation: uses 1 invitation credit (you have ${c.credits.invitations}) and also includes the save the date and the photo album.`)}</p>
-            <button type="button" className="pro-btn is-brass is-sm" disabled={!active || c.credits.invitations < 1 || busy === "invitation"} onClick={() => create("invitation")}>{t("Crea invito", "Create invitation")}</button>
+            <button type="button" className="pro-btn is-brass is-sm" disabled={!active || c.credits.invitations < 1 || busy === "invitation"} onClick={() => create("invitation")}>{t("Crea invito", "Create invitation")}<PackBadge className="is-on-dark" items={t("Invito + Save the date + album fotografico", "Invitation + save the date + photo album")} /></button>
           </section>
         )}
 
