@@ -4,20 +4,20 @@ import { useEffect, useState } from "react";
 import { LayoutGrid, List } from "lucide-react";
 import { useLang } from "@/lib/lang";
 
-// Vista di un elenco della console: schede (griglia) o righe. La scelta resta nel browser, per elenco.
+// Vista di un elenco della console: righe (di base) o schede. La scelta resta nel browser, per elenco.
 export type ViewMode = "grid" | "rows";
 
-export function useViewMode(key: string, initial: ViewMode = "grid"): [ViewMode, (v: ViewMode) => void] {
+export function useViewMode(key: string, initial: ViewMode = "rows"): [ViewMode, (v: ViewMode) => void] {
   const [mode, setMode] = useState<ViewMode>(initial);
   useEffect(() => {
     try {
-      const v = localStorage.getItem(`console-view:${key}`);
+      const v = localStorage.getItem(`console-view2:${key}`);
       if (v === "grid" || v === "rows") setMode(v);
     } catch { /* niente memoria nel browser: resta la vista di base */ }
   }, [key]);
   const set = (v: ViewMode) => {
     setMode(v);
-    try { localStorage.setItem(`console-view:${key}`, v); } catch { /* ignorato */ }
+    try { localStorage.setItem(`console-view2:${key}`, v); } catch { /* ignorato */ }
   };
   return [mode, set];
 }
