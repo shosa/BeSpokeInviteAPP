@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Camera, ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarHeart, ExternalLink, Eye, Globe, ListChecks, Mail, PenLine, Search, Send, Ticket, Trash2, Zap, X, Sparkles, LayoutTemplate, UserCog, RotateCcw } from "lucide-react";
+import { Camera, ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarHeart, ExternalLink, Eye, Globe, ListChecks, Mail, PenLine, Search, Send, Ticket, Trash2 } from "lucide-react";
 import { fmtDate, fmtShort } from "./format";
 import { useLang } from "@/lib/lang";
 import { CopyId } from "./CopyId";
@@ -14,7 +14,7 @@ import { useCrumbs } from "./crumbs";
 type UserRow = { id: string; email: string; name: string; role: string; pro?: boolean; invitations: number; live: number; save_the_dates: number; planners: number; albums?: number; pending: number; last_order_at: string | null; created_at: string };
 type Detail = {
   user: { id: string; email: string; name: string; role: string; pro?: boolean; created_at: string; phone: string; source: string; notes: string; tags: string[] };
-  invitations: { id: string; slug: string; status: string; tier: string | null; edit_count: number; views: number; created_at: string; theme: string | null; title: string | null; event_date: string | null; rsvps: number; assistant_calls: number; assistant_limit: number; live: boolean; theme_changed_at?: string | null }[];
+  invitations: { id: string; slug: string; status: string; tier: string | null; edit_count: number; views: number; created_at: string; theme: string | null; title: string | null; event_date: string | null; rsvps: number; assistant_calls: number; assistant_limit: number; live: boolean }[];
   planners: { id: string; title: string; event_date: string | null; invitation_id: string | null; created_at: string; tasks: number; tasks_done: number }[];
   pending: { id: string; created_at: string; product: string; plan?: string; manual: { reason: string } | null }[];
   orders: { id: string; created_at: string; status: string; kind: string; product: string; plan?: string; manual: { reason: string } | null; invitation_id: string | null; planner_id: string | null; album_id?: string | null }[];
@@ -145,10 +145,6 @@ function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: str
   const [qty, setQty] = useState(1);
   const [reason, setReason] = useState("omaggio");
   const [notify, setNotify] = useState(true);
-  // Pannello Azioni: tutto quello che si può fare sul cliente, dentro la scheda.
-  const [acts, setActs] = useState<null | "acquisto" | "ai" | "template" | "account">(null);
-  const [aiInv, setAiInv] = useState("");
-  const [aiQty, setAiQty] = useState(20);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/users/${id}`);
@@ -191,27 +187,6 @@ function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: str
     if (!next || next.trim().toLowerCase() === d?.user.email) return;
     if (await post(`/api/admin/users/${id}`, { email: next.trim() }, "PATCH")) { toast.success(t("Email aggiornata.", "Email updated.")); void load(); }
   }
-  async function changeName() {
-    const next = await askText({ title: t("Cambia nome", "Change name"), message: t("Il nome che vedi in console e nelle email.", "The name shown in the console and in emails."), initial: d?.user.name ?? "", confirmLabel: t("Salva", "Save") });
-    if (next === null || next === undefined || next.trim() === (d?.user.name ?? "")) return;
-    if (await post(`/api/admin/users/${id}`, { name: next.trim() }, "PATCH")) { toast.success(t("Nome aggiornato.", "Name updated.")); void load(); }
-  }
-  async function giftAi(invId: string) {
-    const out = (await post(`/api/admin/invitations/${invId}`, { addAssistantBonus: aiQty }, "PATCH")) as { assistantBonus?: number } | null;
-    if (out) { toast.success(t(`Regalate ${aiQty} richieste di BeSpoke AI.`, `${aiQty} BeSpoke AI requests gifted.`)); void load(); }
-  }
-  async function resetAi(invId: string) {
-    if (!(await askConfirm({ title: t("Azzerare le richieste usate?", "Reset used requests?"), message: t("Il cliente riparte da zero con BeSpoke AI su questo invito.", "The customer starts again from zero with BeSpoke AI on this invitation."), confirmLabel: t("Azzera", "Reset") }))) return;
-    if (await post(`/api/admin/invitations/${invId}`, { assistantCalls: 0 }, "PATCH")) { toast.success(t("Richieste azzerate.", "Requests reset.")); void load(); }
-  }
-  async function reopenTheme(invId: string) {
-    if (!(await askConfirm({ title: t("Riaprire il cambio template?", "Reopen the template change?"), message: t("Il cliente potrà cambiare template ancora una volta.", "The customer will be able to change template once more."), confirmLabel: t("Riapri", "Reopen") }))) return;
-    if (await post(`/api/admin/invitations/${invId}`, { reopenThemeChange: true }, "PATCH")) { toast.success(t("Cambio template di nuovo disponibile.", "Template change available again.")); void load(); }
-  }
-  function openActs(tab: NonNullable<typeof acts>) {
-    setActs((cur) => (cur === tab ? null : tab));
-    requestAnimationFrame(() => document.getElementById("cu2-actions")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  }
   async function setRole(role: string) {
     if (await post(`/api/admin/users/${id}`, { role }, "PATCH")) { toast.success(t("Ruolo aggiornato.", "Role updated.")); void load(); }
   }
@@ -244,8 +219,12 @@ function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: str
           <p>{u.email} · {t(`cliente dal ${fmtShort(u.created_at)}`, `customer since ${fmtShort(u.created_at)}`)} · <CopyId value={u.id} keep={8} /></p>
         </div>
         <div className="cu2-acts">
+          <button type="button" className="dt-btn" disabled={busy} onClick={changeEmail}><Mail size={14} aria-hidden="true" />{t("Cambia email", "Change email")}</button>
           <button type="button" className="dt-btn" disabled={busy} onClick={sendLink}><Send size={14} aria-hidden="true" />{t("Link di accesso", "Sign-in link")}</button>
-          <button type="button" className="dt-btn is-primary" aria-expanded={acts !== null} aria-controls="cu2-actions" onClick={() => (acts ? setActs(null) : openActs("acquisto"))}><Zap size={14} aria-hidden="true" />{t("Azioni", "Actions")}</button>
+          <select className="dt-select" value={u.role} onChange={(e) => setRole(e.target.value)} aria-label={t("Ruolo", "Role")} disabled={busy}>
+            <option value="user">{t("Cliente", "Customer")}</option>
+            <option value="admin">{t("Amministratore", "Administrator")}</option>
+          </select>
         </div>
         <dl className="cu2-stats">
           <div><dt>{t("Inviti", "Invitations")}</dt><dd>{nInv}</dd></div>
@@ -255,91 +234,6 @@ function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: str
           <div><dt>{t("Ordini", "Orders")}</dt><dd>{d.orders.length}</dd></div>
         </dl>
       </header>
-
-      {acts && (() => {
-        const invs = d.invitations;
-        const sel = invs.find((i) => i.id === aiInv) ?? invs[0];
-        const tabs: [NonNullable<typeof acts>, string, React.ReactNode][] = [
-          ["acquisto", t("Assegna acquisto", "Assign purchase"), <Ticket key="a" size={14} aria-hidden="true" />],
-          ["ai", t("Crediti BeSpoke AI", "BeSpoke AI credits"), <Sparkles key="b" size={14} aria-hidden="true" />],
-          ["template", t("Cambio template", "Template change"), <LayoutTemplate key="c" size={14} aria-hidden="true" />],
-          ["account", t("Account", "Account"), <UserCog key="d" size={14} aria-hidden="true" />],
-        ];
-        const themeLabel = (x: string | null) => (x ? x.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase()) : "—");
-        const invLabel = (i: Detail["invitations"][number]) => `${i.tier === "save_the_date" ? "Save the date" : t("Invito", "Invitation")} · ${i.title || t("Senza titolo", "Untitled")}`;
-        return (
-          <section id="cu2-actions" className="dt-card cu2-actpanel" aria-label={t("Azioni sul cliente", "Customer actions")}>
-            <div className="cu2-act-head">
-              <div className="cu2-act-tabs" role="tablist" aria-label={t("Azioni", "Actions")}>
-                {tabs.map(([k, label, icon]) => <button key={k} type="button" role="tab" aria-selected={acts === k} className={acts === k ? "is-on" : ""} onClick={() => setActs(k)}>{icon}{label}</button>)}
-              </div>
-              <button type="button" className="dt-ico" aria-label={t("Chiudi", "Close")} title={t("Chiudi", "Close")} onClick={() => setActs(null)}><X size={15} aria-hidden="true" /></button>
-            </div>
-
-            {acts === "acquisto" && (
-              <div className="cu2-grant">
-                {u.pro ? (
-                  <>
-                    <p className="dt-note cu2-pro-hint">{t("Studio Pro: lavora a crediti, si gestiscono dalla sua scheda.", "Pro studio: works with credits, managed from its page.")}</p>
-                    {onOpenStudio && <button type="button" className="dt-btn is-primary" onClick={() => onOpenStudio(u.id)}>{t("Apri lo studio", "Open the studio")}</button>}
-                  </>
-                ) : (<>
-                  <div className="cu2-prod" role="radiogroup" aria-label={t("Prodotto", "Product")}>
-                    {PRODUCTS.map(([v, label, hint]) => (
-                      <button key={v} type="button" role="radio" aria-checked={product === v} className={product === v ? "is-on" : ""} onClick={() => setProduct(v)} title={hint}><b>{label}{v === "invitation" && <PackBadge items={t("Invito + planner + Save the date + album fotografico", "Invitation + planner + save the date + photo album")} />}</b><small>{hint}</small></button>
-                    ))}
-                  </div>
-                  <div className="cu2-row">
-                    <label>{t("Quantità", "Quantity")}<input className="dt-select" type="number" min={1} max={10} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></label>
-                    <label>{t("Motivo", "Reason")}<select className="dt-select" value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map((r) => <option key={r.id} value={r.id}>{t(r.it, r.en)}</option>)}</select></label>
-                  </div>
-                  <label className="cu2-check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t("Manda l'email con il link per attivarlo", "Send the email with the link to activate it")}</label>
-                  <button type="button" className="dt-btn is-primary" disabled={busy} onClick={grant}>{t("Assegna", "Assign")}</button>
-                </>)}
-              </div>
-            )}
-
-            {acts === "ai" && (invs.length === 0 ? <p className="dt-empty">{t("Il cliente non ha ancora inviti: i crediti si danno a un invito.", "The customer has no invitations yet: credits go to an invitation.")}</p> : sel && (
-              <div className="cu2-act-body">
-                <label className="cu2-field">{t("Invito", "Invitation")}
-                  <select className="dt-select" value={sel.id} onChange={(e) => setAiInv(e.target.value)}>{invs.map((i) => <option key={i.id} value={i.id}>{invLabel(i)}</option>)}</select>
-                </label>
-                <p className="cu2-ai-use"><b>{sel.assistant_calls}</b> {t("di", "of")} <b>{sel.assistant_limit}</b> {t("richieste usate", "requests used")}<span className="cu2-ai-bar"><i style={{ width: `${Math.min(100, (sel.assistant_calls / Math.max(1, sel.assistant_limit)) * 100)}%` }} /></span></p>
-                <div className="cu2-inline">
-                  <label className="cu2-field">{t("Richieste da regalare", "Requests to gift")}<input className="dt-select" type="number" min={1} max={1000} value={aiQty} onChange={(e) => setAiQty(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))} /></label>
-                  <button type="button" className="dt-btn is-primary" disabled={busy} onClick={() => giftAi(sel.id)}><Sparkles size={14} aria-hidden="true" />{t("Regala", "Gift")}</button>
-                  <button type="button" className="dt-btn" disabled={busy || sel.assistant_calls === 0} onClick={() => resetAi(sel.id)}><RotateCcw size={14} aria-hidden="true" />{t("Azzera le usate", "Reset used")}</button>
-                </div>
-              </div>
-            ))}
-
-            {acts === "template" && (invs.length === 0 ? <p className="dt-empty">{t("Nessun invito.", "No invitations.")}</p> : (
-              <ul className="cu2-act-list">
-                {invs.map((i) => (
-                  <li key={i.id}>
-                    <span><b>{invLabel(i)}</b><small>{t("Template", "Template")}: {themeLabel(i.theme)} · {i.theme_changed_at ? t(`cambio unico usato il ${fmtShort(i.theme_changed_at)}`, `one-time change used on ${fmtShort(i.theme_changed_at)}`) : t("cambio unico ancora disponibile", "one-time change still available")}</small></span>
-                    {i.theme_changed_at ? <button type="button" className="dt-btn" disabled={busy} onClick={() => reopenTheme(i.id)}><RotateCcw size={14} aria-hidden="true" />{t("Riapri", "Reopen")}</button> : <span className="dt-st is-yes">{t("Disponibile", "Available")}</span>}
-                  </li>
-                ))}
-              </ul>
-            ))}
-
-            {acts === "account" && (
-              <ul className="cu2-act-list">
-                <li><span><b>{t("Nome", "Name")}</b><small>{u.name || "—"}</small></span><button type="button" className="dt-btn" disabled={busy} onClick={changeName}><PenLine size={14} aria-hidden="true" />{t("Cambia", "Change")}</button></li>
-                <li><span><b>Email</b><small>{u.email}</small></span><button type="button" className="dt-btn" disabled={busy} onClick={changeEmail}><Mail size={14} aria-hidden="true" />{t("Cambia", "Change")}</button></li>
-                <li><span><b>{t("Link di accesso", "Sign-in link")}</b><small>{t("Email con il link personale per entrare", "Email with the personal sign-in link")}</small></span><button type="button" className="dt-btn" disabled={busy} onClick={sendLink}><Send size={14} aria-hidden="true" />{t("Invia", "Send")}</button></li>
-                <li><span><b>{t("Ruolo", "Role")}</b><small>{t("Gli amministratori entrano nella console", "Administrators can open the console")}</small></span>
-                  <select className="dt-select" value={u.role} onChange={(e) => setRole(e.target.value)} aria-label={t("Ruolo", "Role")} disabled={busy}>
-                    <option value="user">{t("Cliente", "Customer")}</option>
-                    <option value="admin">{t("Amministratore", "Administrator")}</option>
-                  </select>
-                </li>
-              </ul>
-            )}
-          </section>
-        );
-      })()}
 
       <section className="dt-card">
         <h3 className="dt-h">{t("Contatti e CRM", "Contacts and CRM")}</h3>
@@ -419,7 +313,29 @@ function CustomerCard({ id, onBack, onOpenInvitations, onOpenStudio }: { id: str
         )}
       </section>
 
-      <div className="cu2-orders">
+      <div className="cu2-two">
+        <section className="dt-card cu2-grant">
+          <h3 className="dt-h">{t("Assegna un acquisto", "Assign a purchase")}</h3>
+          {u.pro ? (
+            <>
+              <p className="dt-note cu2-pro-hint">{t("Studio Pro: lavora a crediti, si gestiscono dalla sua scheda.", "Pro studio: works with credits, managed from its page.")}</p>
+              {onOpenStudio && <button type="button" className="dt-btn is-primary" onClick={() => onOpenStudio(u.id)}>{t("Apri lo studio", "Open the studio")}</button>}
+            </>
+          ) : (<>
+          <div className="cu2-prod" role="radiogroup" aria-label={t("Prodotto", "Product")}>
+            {PRODUCTS.map(([v, label, hint]) => (
+              <button key={v} type="button" role="radio" aria-checked={product === v} className={product === v ? "is-on" : ""} onClick={() => setProduct(v)} title={hint}><b>{label}{v === "invitation" && <PackBadge items={t("Invito + planner + Save the date + album fotografico", "Invitation + planner + save the date + photo album")} />}</b><small>{hint}</small></button>
+            ))}
+          </div>
+          <div className="cu2-row">
+            <label>{t("Quantità", "Quantity")}<input className="dt-select" type="number" min={1} max={10} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></label>
+            <label>{t("Motivo", "Reason")}<select className="dt-select" value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map((r) => <option key={r.id} value={r.id}>{t(r.it, r.en)}</option>)}</select></label>
+          </div>
+          <label className="cu2-check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t("Manda l'email con il link per attivarlo", "Send the email with the link to activate it")}</label>
+          <button type="button" className="dt-btn is-primary" disabled={busy} onClick={grant}>{t("Assegna", "Assign")}</button>
+        </>)}
+        </section>
+
         <section className="dt-card">
           <h3 className="dt-h">{t("Ordini", "Orders")} <i>{d.orders.length}</i></h3>
           {d.orders.length === 0 ? <p className="dt-empty">{t("Nessun ordine.", "No orders.")}</p> : (
