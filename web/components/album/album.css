@@ -213,3 +213,5 @@
 .alb-photo-meta span { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: rgba(253, 250, 245, 0.92); color: #2a2119; font-size: 11.5px; font-weight: 600; }
 .alb .alb-notes h3 { display: flex; align-items: center; gap: 4px; }
 @media (max-width: 860px) { .alb-live { grid-template-columns: minmax(0, 1fr); } }
+.alb-cover-prev { position: relative; overflow: hidden; }
+.alb-cover-art, .alb-cover-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

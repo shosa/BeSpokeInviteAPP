@@ -9,6 +9,7 @@ import {
 import { EVENT_TYPES, eventPhrases, type EventType } from "@inviteme/shared";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { uploadAlbumCover } from "./image";
+import { CoverArt } from "./CoverArt";
 import "./lightbox.css";
 import { Switch } from "@/components/ui/Switch";
 
@@ -607,9 +608,9 @@ function CoverCard({ a, t, en, onChange }: { a: AlbumData; t: T; en: boolean; on
   return (
     <section className="alb-card alb-cover-card">
       <h2>{t("Foto di copertina", "Cover photo")}</h2>
-      <p className="hint">{t("La vedono gli ospiti appena aprono la pagina, sotto il titolo e prima del messaggio.", "Guests see it as soon as they open the page, under the title and before the message.")}</p>
+      <p className="hint">{a.settings.cover ? t("La vedono gli ospiti appena aprono la pagina, dietro i vostri nomi.", "Guests see it as soon as they open the page, behind your names.") : t("Ora c'è la copertina predefinita, illustrata per il vostro tipo di evento. Potete sostituirla con una vostra foto.", "For now there's the default cover, illustrated for your type of event. You can replace it with a photo of yours.")}</p>
       <div className="alb-cover-row">
-        <span className="alb-cover-prev">{a.settings.cover ? <img src={a.settings.cover} alt="" /> : <Images size={26} aria-hidden="true" />}</span>
+        <span className="alb-cover-prev">{a.settings.cover ? <img src={a.settings.cover} alt="" /> : <CoverArt eventType={a.eventType} className="alb-cover-art" id="dash" />}</span>
         <div className="alb-acts">
           <button type="button" className="btn solid small" disabled={busy} onClick={() => input.current?.click()}>{busy ? t("Carico…", "Uploading…") : a.settings.cover ? t("Cambia foto", "Change photo") : t("Scegli una foto", "Choose a photo")}</button>
           {a.settings.cover && <button type="button" className="btn outline small" disabled={busy} onClick={remove}>{t("Togli", "Remove")}</button>}
