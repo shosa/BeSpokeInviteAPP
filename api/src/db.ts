@@ -373,6 +373,25 @@ CREATE INDEX IF NOT EXISTS album_photos_album_idx ON album_photos(album_id, crea
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS album_id uuid REFERENCES albums(id) ON DELETE SET NULL;
 -- Tetto di foto per album, deciso dalla console album per album: 0 = illimitato. Di serie 50.
 ALTER TABLE albums ADD COLUMN IF NOT EXISTS photo_limit integer NOT NULL DEFAULT 50;
+-- Album, parte "ricordi": i "mi piace" (uno per ospite e foto) e dediche scritte dagli ospiti sotto le foto. L'ospite è
+-- riconosciuto dalla chiave del suo browser (hash, come per le foto). Si cancellano con la foto o con l'album.
+CREATE TABLE IF NOT EXISTS album_likes (
+  photo_id uuid NOT NULL REFERENCES album_photos(id) ON DELETE CASCADE,
+  guest_key text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (photo_id, guest_key)
+);
+CREATE TABLE IF NOT EXISTS album_notes (
+  id uuid PRIMARY KEY,
+  album_id uuid NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+  photo_id uuid NOT NULL REFERENCES album_photos(id) ON DELETE CASCADE,
+  guest_key text NOT NULL,
+  guest_name text NOT NULL,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS album_notes_photo_idx ON album_notes(photo_id, created_at);
+CREATE INDEX IF NOT EXISTS album_notes_album_idx ON album_notes(album_id, created_at DESC);
 -- CRM della console: campi del cliente scritti a mano (telefono, provenienza, note interne, etichette). Il telefono e
 -- i codici sconto arrivano anche dagli ordini Shopify. Le righe di events possono riguardare un cliente (promemoria).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone text NOT NULL DEFAULT '';

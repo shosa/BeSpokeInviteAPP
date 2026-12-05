@@ -46,12 +46,21 @@ body:has(.ag) { background: #f7f3ee; }
 .ag-seg button { height: 38px; padding: 0 18px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 14px; color: #6b5b49; cursor: pointer; }
 .ag-seg button.is-on { background: #fff; color: #2a2119; box-shadow: 0 4px 12px -6px rgba(60, 40, 20, 0.4); }
 .ag-empty { margin: 0; text-align: center; color: #8a7a68; font-size: 14.5px; }
-.ag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
-.ag-grid button { display: block; width: 100%; padding: 0; border: 0; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #ece4d9; cursor: pointer; }
+.ag-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ag-grid button { position: relative; display: block; width: 100%; padding: 0; border: 0; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: #ece4d9; cursor: pointer; }
+/* Vista Album: la foto più recente apre la pagina, a tutta larghezza, come in un album stampato. */
+.ag-grid.has-lead li:first-child { grid-column: 1 / -1; }
+.ag-grid.has-lead li:first-child button { aspect-ratio: 3 / 2; }
+.ag-tile-meta { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 4px; }
+.ag-tile-meta span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(253, 250, 245, 0.92); color: #2a2119; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ag-tile-meta span.is-on svg { fill: #d6455d; stroke: #d6455d; }
+.ag-private { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px rgba(120, 95, 60, 0.12); color: #6b5b49; font-size: 13.5px; line-height: 1.45; }
+.ag-private svg { flex: none; margin-top: 2px; color: var(--ag-accent); }
+.ag-private b { color: #2a2119; font-weight: 500; }
 .ag-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ag-more { justify-self: center; }
 .ag-foot { text-align: center; font-family: var(--font-display), Georgia, serif; font-size: 13px; letter-spacing: 0.06em; color: #b0a291; }
-@media (min-width: 640px) { .ag-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } }
+@media (min-width: 640px) { .ag-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } }
 @media (max-width: 400px) { .ag-up-btns { grid-template-columns: 1fr; } .ag-name-row { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .ag-spin { animation: none; } }
 

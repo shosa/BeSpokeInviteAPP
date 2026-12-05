@@ -39,7 +39,7 @@
 .alb-welcome-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #3f8f3a; color: #fff; }
 .alb-welcome p { margin: 4px 0 0; color: var(--ink-soft); }
 
-.alb-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.alb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .alb-kpi { display: grid; gap: 4px; align-content: start; padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper-light); }
 .alb-kpi > span { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
 .alb-kpi b { font-family: var(--font-display), Georgia, serif; font-weight: 300; font-size: 2.3rem; line-height: 1.05; }
@@ -182,3 +182,34 @@
 .alb-act-cover div { display: grid; gap: 4px; flex: 1 1 200px; }
 .alb-act-cover b { font-weight: 500; }
 .alb-act-cover small { color: var(--ink-soft); font-size: 13px; }
+
+/* Regia dal vivo: novità, le più amate, chi ha scattato di più, ultime dediche. */
+.alb-live { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.alb-live-side { display: grid; gap: 16px; }
+.alb-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3f8f5a; box-shadow: 0 0 0 4px rgba(63, 143, 90, 0.18); margin-right: 2px; }
+.alb-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.alb-feed li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.alb-feed li > span:nth-child(2) { display: grid; }
+.alb-feed small { color: #8a7a68; font-size: 12.5px; }
+.alb-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--alb-accent, #b8893f) 18%, #fff); color: #5a4630; font-size: 12.5px; font-weight: 600; }
+.alb-feed-th { display: flex; gap: 3px; }
+.alb-feed-th img { width: 34px; height: 42px; border-radius: 6px; object-fit: cover; display: block; }
+.alb-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.alb-podium button { position: relative; padding: 0; border: 4px solid #fff; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 5; cursor: pointer; background: #ece4d9; box-shadow: 0 1px 4px rgba(60, 40, 15, 0.18); }
+.alb-podium img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.alb-podium em { position: absolute; left: 5px; bottom: 5px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: rgba(253, 250, 245, 0.94); color: #b8344c; font-style: normal; font-size: 12px; font-weight: 600; }
+.alb-podium em svg { fill: currentColor; }
+.alb-leaders { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.alb-leaders li { display: grid; grid-template-columns: minmax(70px, 120px) minmax(0, 1fr) 32px; gap: 8px; align-items: center; font-size: 13.5px; }
+.alb-leaders span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alb-leaders i { display: block; height: 8px; border-radius: 8px; background: var(--alb-accent, #b8893f); opacity: 0.85; }
+.alb-leaders b { text-align: right; font-variant-numeric: tabular-nums; }
+.alb-dediche { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.alb-dediche li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.alb-dediche img { width: 44px; height: 54px; border-radius: 6px; object-fit: cover; }
+.alb-dediche q { display: block; font-family: var(--font-display), Georgia, serif; font-style: italic; font-weight: 300; font-size: 1.05rem; line-height: 1.4; quotes: none; overflow-wrap: anywhere; }
+.alb-dediche small { color: #8a7a68; font-size: 12.5px; }
+.alb-photo-meta { position: absolute; left: 6px; top: 6px; display: flex; gap: 3px; }
+.alb-photo-meta span { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: rgba(253, 250, 245, 0.92); color: #2a2119; font-size: 11.5px; font-weight: 600; }
+.alb .alb-notes h3 { display: flex; align-items: center; gap: 4px; }
+@media (max-width: 860px) { .alb-live { grid-template-columns: minmax(0, 1fr); } }

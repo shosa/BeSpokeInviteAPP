@@ -2,6 +2,8 @@
 .alb-lb { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 56px 16px 16px; background: rgba(16, 13, 11, 0.94); animation: albFade 0.18s ease-out; }
 @keyframes albFade { from { opacity: 0; } }
 .alb-lb-fig { margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; width: min(1200px, 100%); height: 100%; min-height: 0; }
+.alb-lb-fig.has-below { grid-template-rows: minmax(0, 1fr) auto auto; }
+.alb-lb-img { position: relative; min-height: 0; height: 100%; touch-action: manipulation; }
 .alb-lb-fig img { width: 100%; height: 100%; min-height: 0; object-fit: contain; background-size: contain; background-position: center; background-repeat: no-repeat; }
 .alb-lb-fig figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: #f3ece2; font-size: 14px; }
 .alb-lb-fig figcaption > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
@@ -16,3 +18,23 @@
 .alb-lb-nav.is-next { right: 14px; }
 .btn.alb-danger, .alb-lb-fig .btn.alb-danger { background: #a3301a; border-color: #a3301a; color: #fff; }
 @media (max-width: 720px) { .alb-lb-nav { display: none; } .alb-lb { padding: 56px 8px 12px; } }
+/* Pagina degli ospiti: cuore che appare col doppio tocco, mi piace e dediche sotto la foto. */
+.alb-burst { position: absolute; left: 50%; top: 50%; width: 110px; height: 110px; margin: -55px; color: #fff; pointer-events: none; opacity: 0; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)); }
+.alb-burst.go { animation: albPop 0.9s ease-out; }
+@keyframes albPop { 0% { opacity: 0; transform: scale(0.3); } 25% { opacity: 1; transform: scale(1.1); } 45% { transform: scale(0.95); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(1); } }
+.alb-like { display: inline-flex; align-items: center; gap: 6px; }
+.alb-like.is-on svg { fill: #e0566f; stroke: #e0566f; }
+.alb-notes { max-height: min(34svh, 260px); overflow-y: auto; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); color: #f3ece2; }
+.alb-notes h3 { margin: 0 0 6px; font-family: var(--font-display), Georgia, serif; font-weight: 300; font-size: 1.1rem; }
+.alb-notes ul { margin: 0; padding: 0; list-style: none; }
+.alb-notes li { padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.alb-notes li:first-child { border-top: 0; }
+.alb-notes q { display: block; font-family: var(--font-display), Georgia, serif; font-style: italic; font-weight: 300; font-size: 1.02rem; line-height: 1.4; quotes: none; white-space: pre-line; overflow-wrap: anywhere; }
+.alb-notes cite { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-style: normal; font-size: 12.5px; color: rgba(243, 236, 226, 0.6); }
+.alb-notes cite button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.alb-notes p { margin: 0; font-size: 13.5px; color: rgba(243, 236, 226, 0.65); }
+.alb-note-form { display: grid; gap: 8px; margin-top: 10px; }
+.alb-note-form textarea { width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-size: 16px; resize: vertical; }
+.alb-note-form div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: rgba(243, 236, 226, 0.6); }
+@media (prefers-reduced-motion: reduce) { .alb-burst.go { animation: none; opacity: 0; } }
+.alb-note-form .alb-note-name { width: 100%; height: 44px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-size: 16px; }

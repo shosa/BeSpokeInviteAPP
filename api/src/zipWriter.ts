@@ -6,7 +6,8 @@ import zlib from "zlib";
 // dimenticato, così anche centinaia di foto non restano in memoria. Nomi in UTF-8 (bit 11). Un archivio resta sotto i
 // 4 GB (niente ZIP64): chi lo usa divide le foto in parti.
 
-export type ZipEntry = { name: string; path: string; date: Date };
+// path: file su disco; data: contenuto già in memoria (per esempio un testo generato).
+export type ZipEntry = { name: string; path?: string; data?: Buffer; date: Date };
 
 function dosTime(d: Date): { time: number; date: number } {
   const year = Math.max(1980, d.getFullYear());
@@ -31,7 +32,7 @@ export function zipStream(entries: ZipEntry[]): PassThrough {
       for (const e of entries) {
         let data: Buffer;
         try {
-          data = await fs.promises.readFile(e.path);
+          data = e.data ?? (await fs.promises.readFile(e.path ?? ""));
         } catch {
           continue; // file sparito: si salta
         }

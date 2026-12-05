@@ -7,7 +7,7 @@ import { pool } from "./db";
 import { MEDIA_DIR } from "./media";
 import { appUrl } from "./mail";
 import { buildAlbumPrint, isPrintLayout, PRINT_PAPERS, type Paper } from "./album-print";
-import { zipStream } from "./zipWriter";
+import { zipStream, type ZipEntry } from "./zipWriter";
 import type { SessionUser } from "./auth";
 
 // Album fotografico (quarto prodotto). Il cliente lo attiva da un acquisto (da solo o incluso nell'Invito VIP), lo
@@ -35,6 +35,8 @@ export const ALBUM_LIMITS = {
   defaultPhotoLimit: 50, // tetto di serie di un album nuovo (colonna albums.photo_limit, 0 = illimitato)
   photosPerGuest: 400,
   zipPart: 300, // foto per archivio ZIP
+  noteChars: 280, // lunghezza massima di una dedica
+  notesPerGuest: 100, // dediche per ospite e album
 };
 const ACCENTS = ["#b8893f", "#8e3445", "#56683f", "#2f4a6b", "#2a2119", "#a5694f"];
 
@@ -131,6 +133,8 @@ function settingsOf(a: Row) {
     printMessage: typeof s.printMessage === "string" ? s.printMessage : "",
     // Foto di copertina della pagina degli ospiti (file nella cartella dell'album), null se non c'è.
     cover: typeof s.cover === "string" && COVER.test(s.cover) ? `/api/album-covers/${a.id}/${s.cover}` : null,
+    // "Mi piace" e dediche degli ospiti: accesi se gli sposi non li hanno spenti.
+    reactions: s.reactions !== false,
   };
 }
 
@@ -432,6 +436,7 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     if (b.welcome !== undefined) { s.welcome = text(b.welcome, 400); settingsChanged = true; }
     if (b.printMessage !== undefined) { s.printMessage = text(b.printMessage, 140); settingsChanged = true; }
     if (b.accent !== undefined && typeof b.accent === "string" && HEX.test(b.accent)) { s.accent = b.accent.toLowerCase(); settingsChanged = true; }
+    if (typeof b.reactions === "boolean") { s.reactions = b.reactions; settingsChanged = true; }
     if (settingsChanged) set.settings = JSON.stringify(s);
     const keys = Object.keys(set);
     if (keys.length) {
@@ -495,8 +500,10 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     const guest = typeof req.query.guest === "string" && /^[0-9a-f]{64}$/.test(req.query.guest) ? req.query.guest : null;
     const LIMIT = 60;
     const { rows } = await pool.query(
-      `SELECT id, guest_name, guest_key, width, height, bytes, hidden, created_at FROM album_photos
-       WHERE album_id = $1 ${guest ? "AND guest_key = $4" : ""} ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`,
+      `SELECT p.id, p.guest_name, p.guest_key, p.width, p.height, p.bytes, p.hidden, p.created_at,
+              (SELECT count(*) FROM album_likes l WHERE l.photo_id = p.id)::int AS likes,
+              (SELECT count(*) FROM album_notes n WHERE n.photo_id = p.id)::int AS notes
+       FROM album_photos p WHERE p.album_id = $1 ${guest ? "AND p.guest_key = $4" : ""} ORDER BY p.created_at DESC, p.id LIMIT $2 OFFSET $3`,
       guest ? [a.id, LIMIT + 1, offset, guest] : [a.id, LIMIT + 1, offset],
     );
     const guests = offset === 0
@@ -509,11 +516,69 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     return {
       photos: rows.slice(0, LIMIT).map((r) => ({
         id: r.id, guestName: r.guest_name, guestKey: r.guest_key, width: r.width, height: r.height, bytes: r.bytes, hidden: r.hidden, createdAt: r.created_at,
+        likes: r.likes, notes: r.notes,
         url: `/api/album-files/${r.id}.jpg`, thumb: `/api/album-files/${r.id}_t.jpg`,
       })),
       hasMore: rows.length > LIMIT,
       guests,
     };
+  });
+
+  // Regia degli sposi: totali, novità (caricamenti recenti raggruppati per ospite), le più amate, chi ha scattato di
+  // più, le ultime dediche.
+  app.get<{ Params: { id: string } }>("/api/albums/:id/activity", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const a = await ownedAlbum(req.params.id, user);
+    if (!a) return reply.code(404).send({ error: "Album non trovato" });
+    const [tot, recent, top, lead, notes] = await Promise.all([
+      pool.query(`SELECT (SELECT count(*) FROM album_likes l JOIN album_photos p ON p.id = l.photo_id WHERE p.album_id = $1)::int AS likes,
+                         (SELECT count(*) FROM album_notes WHERE album_id = $1)::int AS notes`, [a.id]),
+      pool.query("SELECT id, guest_key, guest_name, created_at FROM album_photos WHERE album_id = $1 ORDER BY created_at DESC, id LIMIT 200", [a.id]),
+      pool.query(`SELECT p.id, p.guest_name, p.hidden, count(l.*)::int AS likes FROM album_photos p JOIN album_likes l ON l.photo_id = p.id
+                   WHERE p.album_id = $1 GROUP BY p.id ORDER BY likes DESC, max(l.created_at) DESC LIMIT 3`, [a.id]),
+      pool.query(`SELECT (array_agg(guest_name ORDER BY created_at DESC))[1] AS name, count(*)::int AS photos FROM album_photos
+                   WHERE album_id = $1 GROUP BY guest_key ORDER BY photos DESC, max(created_at) DESC LIMIT 5`, [a.id]),
+      pool.query(`SELECT n.id, n.photo_id, n.guest_name, n.body, n.created_at FROM album_notes n WHERE n.album_id = $1 ORDER BY n.created_at DESC LIMIT 5`, [a.id]),
+    ]);
+    // Novità: caricamenti consecutivi dello stesso ospite (a meno di un'ora l'uno dall'altro) diventano una riga.
+    const groups: { name: string; count: number; last: string; photos: string[] }[] = [];
+    let cur: { key: string; at: number } | null = null;
+    for (const r of recent.rows) {
+      const at = new Date(r.created_at).getTime();
+      const g = groups[groups.length - 1];
+      if (cur && g && cur.key === r.guest_key && cur.at - at < 3600_000) { g.count++; if (g.photos.length < 3) g.photos.push(r.id); }
+      else { if (groups.length >= 6) break; groups.push({ name: r.guest_name, count: 1, last: r.created_at, photos: [r.id] }); }
+      cur = { key: r.guest_key, at };
+    }
+    const thumb = (id: string) => `/api/album-files/${id}_t.jpg`;
+    return {
+      likes: tot.rows[0].likes as number,
+      notes: tot.rows[0].notes as number,
+      recent: groups.map((g) => ({ name: g.name, count: g.count, last: g.last, thumbs: g.photos.map(thumb) })),
+      top: top.rows.map((r) => ({ id: r.id, guestName: r.guest_name, likes: r.likes, hidden: r.hidden, thumb: thumb(r.id) })),
+      leaders: lead.rows.map((r) => ({ name: r.name, photos: r.photos })),
+      latestNotes: notes.rows.map((r) => ({ id: r.id, photoId: r.photo_id, name: r.guest_name, body: r.body, createdAt: r.created_at, thumb: thumb(r.photo_id) })),
+    };
+  });
+
+  // Dediche di una foto (per gli sposi) e loro eliminazione.
+  app.get<{ Params: { id: string; pid: string } }>("/api/albums/:id/photos/:pid/notes", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const a = await ownedAlbum(req.params.id, user);
+    if (!a || !UUID.test(req.params.pid)) return reply.code(404).send({ error: "Foto non trovata" });
+    const { rows } = await pool.query("SELECT id, guest_name, body, created_at FROM album_notes WHERE album_id = $1 AND photo_id = $2 ORDER BY created_at", [a.id, req.params.pid]);
+    return { notes: rows.map((r) => ({ id: r.id, name: r.guest_name, body: r.body, createdAt: r.created_at })) };
+  });
+  app.delete<{ Params: { id: string; nid: string } }>("/api/albums/:id/notes/:nid", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const a = await ownedAlbum(req.params.id, user);
+    if (!a || !UUID.test(req.params.nid)) return reply.code(404).send({ error: "Dedica non trovata" });
+    const { rowCount } = await pool.query("DELETE FROM album_notes WHERE id = $1 AND album_id = $2", [req.params.nid, a.id]);
+    if (!rowCount) return reply.code(404).send({ error: "Dedica non trovata" });
+    return { ok: true };
   });
 
   app.patch<{ Params: { id: string; pid: string } }>("/api/albums/:id/photos/:pid", async (req, reply) => {
@@ -555,7 +620,7 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     );
     if (!rows.length) return reply.code(404).send({ error: "Nessuna foto da scaricare" });
     const counters = new Map<string, number>();
-    const entries = rows.map((r) => {
+    const entries: ZipEntry[] = rows.map((r) => {
       const folder = safeName(r.guest_name);
       const n = (counters.get(folder) ?? 0) + 1;
       counters.set(folder, n);
@@ -563,6 +628,17 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
       const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
       return { name: `${folder}/${stamp}-${String(n).padStart(3, "0")}.jpg`, path: storagePath(a.id, r.file), date: d };
     });
+    // Le dediche degli ospiti, in un file di testo nella prima parte.
+    if (part === 1) {
+      const { rows: notes } = await pool.query(
+        `SELECT n.guest_name, n.body, n.created_at, p.guest_name AS photo_by FROM album_notes n JOIN album_photos p ON p.id = n.photo_id
+         WHERE n.album_id = $1 ORDER BY n.created_at`, [a.id]);
+      if (notes.length) {
+        const fmt = (d: Date) => d.toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+        const body = notes.map((n) => `${n.body}\n— ${n.guest_name}, ${fmt(new Date(n.created_at))} (foto di ${n.photo_by})`).join("\n\n");
+        entries.unshift({ name: "Dediche.txt", data: Buffer.from(`Dediche degli ospiti\n\n${body}\n`, "utf8"), date: new Date() });
+      }
+    }
     const base = fileSlug(a.title || "album");
     const parts = Math.ceil((await albumStats(a.id)).photos / ALBUM_LIMITS.zipPart);
     const fileName = `${base}-foto${parts > 1 ? `-parte-${part}` : ""}.zip`;
@@ -620,6 +696,8 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     return {
       title: a.title, eventDate: a.event_date_s, venue: a.venue, eventType: a.event_type, welcome: s.welcome, accent: s.accent, cover: s.cover,
       uploadsOpen: a.uploads_open, guestGallery: a.guest_gallery, photos: rows[0].photos, guests: rows[0].guests,
+      // Mi piace e dediche solo dove gli ospiti vedono le foto degli altri.
+      reactions: s.reactions && a.guest_gallery,
       limits: { photoBytes: ALBUM_LIMITS.photoBytes, perGuest: ALBUM_LIMITS.photosPerGuest },
       // Posti rimasti nell'album (null = illimitato): la pagina avvisa prima di caricare.
       remaining: (a.photo_limit as number) > 0 ? Math.max(0, (a.photo_limit as number) - (await pool.query("SELECT count(*)::int AS n FROM album_photos WHERE album_id = $1", [a.id])).rows[0].n) : null,
@@ -679,7 +757,7 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
   });
 
   // Foto visibili agli ospiti: tutte (se il cliente lo permette) oppure solo le proprie.
-  app.get<{ Params: { slug: string }; Querystring: { offset?: string; key?: string; mine?: string } }>("/api/public/albums/:slug/photos", async (req, reply) => {
+  app.get<{ Params: { slug: string }; Querystring: { offset?: string; key?: string; mine?: string; sort?: string } }>("/api/public/albums/:slug/photos", async (req, reply) => {
     const a = await publicAlbum(req.params.slug);
     if (!a) return reply.code(404).send({ error: "Album non trovato" });
     const key = typeof req.query.key === "string" && /^[0-9a-f]{32,64}$/.test(req.query.key) ? hashKey(req.query.key) : null;
@@ -687,14 +765,22 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     if (mine && !key) return { photos: [], hasMore: false };
     const offset = Math.max(0, Math.min(100000, Number(req.query.offset) || 0));
     const LIMIT = 48;
+    // sort=top: le più amate (solo foto con almeno un mi piace).
+    const top = req.query.sort === "top" && !mine;
     const { rows } = await pool.query(
-      `SELECT id, guest_name, guest_key, width, height, created_at FROM album_photos
-       WHERE album_id = $1 AND NOT hidden ${mine ? "AND guest_key = $4" : ""} ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`,
-      mine ? [a.id, LIMIT + 1, offset, key] : [a.id, LIMIT + 1, offset],
+      `SELECT p.id, p.guest_name, p.guest_key, p.width, p.height, p.created_at,
+              (SELECT count(*) FROM album_likes l WHERE l.photo_id = p.id)::int AS likes,
+              (SELECT count(*) FROM album_notes n WHERE n.photo_id = p.id)::int AS notes,
+              EXISTS (SELECT 1 FROM album_likes l WHERE l.photo_id = p.id AND l.guest_key = $4) AS liked
+       FROM album_photos p
+       WHERE p.album_id = $1 AND NOT p.hidden ${mine ? "AND p.guest_key = $4" : ""} ${top ? "AND EXISTS (SELECT 1 FROM album_likes l WHERE l.photo_id = p.id)" : ""}
+       ORDER BY ${top ? "likes DESC," : ""} p.created_at DESC, p.id LIMIT $2 OFFSET $3`,
+      [a.id, LIMIT + 1, offset, key ?? ""],
     );
     return {
       photos: rows.slice(0, LIMIT).map((r) => ({
         id: r.id, guestName: r.guest_name, mine: key !== null && r.guest_key === key, width: r.width, height: r.height, createdAt: r.created_at,
+        likes: r.likes, notes: r.notes, liked: r.liked,
         url: `/api/album-files/${r.id}.jpg`, thumb: `/api/album-files/${r.id}_t.jpg`,
       })),
       hasMore: rows.length > LIMIT,
@@ -709,6 +795,70 @@ export function registerAlbumRoutes(app: FastifyInstance, { requireUser, require
     const { rows } = await pool.query("DELETE FROM album_photos WHERE id = $1 AND album_id = $2 AND guest_key = $3 RETURNING file, thumb", [req.params.pid, a.id, key]);
     if (!rows[0]) return reply.code(404).send({ error: "Foto non trovata" });
     await storageRemove(a.id, [rows[0].file, rows[0].thumb]);
+    return { ok: true };
+  });
+
+  // Foto su cui un ospite può mettere mi piace o lasciare una dedica: dell'album, visibile, e solo se gli sposi lasciano
+  // agli ospiti la galleria e le reazioni.
+  async function reactable(slug: string, pid: string) {
+    const a = await publicAlbum(slug);
+    if (!a || !UUID.test(pid) || !a.guest_gallery || !settingsOf(a).reactions) return null;
+    const { rows } = await pool.query("SELECT id FROM album_photos WHERE id = $1 AND album_id = $2 AND NOT hidden", [pid, a.id]);
+    return rows[0] ? a : null;
+  }
+  const keyOf = (v: unknown) => (typeof v === "string" && /^[0-9a-f]{32,64}$/.test(v) ? hashKey(v) : null);
+
+  // Mi piace: on=true lo mette, on=false lo toglie. Uno per ospite e foto.
+  app.post<{ Params: { slug: string; pid: string } }>("/api/public/albums/:slug/photos/:pid/like", async (req, reply) => {
+    const b = (req.body ?? {}) as { key?: unknown; on?: unknown };
+    const key = keyOf(b.key);
+    if (!key) return reply.code(400).send({ error: "Chiave non valida: ricarica la pagina" });
+    const a = await reactable(req.params.slug, req.params.pid);
+    if (!a) return reply.code(404).send({ error: "Foto non trovata" });
+    if (b.on === false) await pool.query("DELETE FROM album_likes WHERE photo_id = $1 AND guest_key = $2", [req.params.pid, key]);
+    else await pool.query("INSERT INTO album_likes (photo_id, guest_key) VALUES ($1, $2) ON CONFLICT DO NOTHING", [req.params.pid, key]);
+    const { rows } = await pool.query(
+      "SELECT count(*)::int AS likes, bool_or(guest_key = $2) AS liked FROM album_likes WHERE photo_id = $1",
+      [req.params.pid, key],
+    );
+    return { likes: rows[0].likes as number, liked: rows[0].liked === true };
+  });
+
+  // Dediche di una foto, dalla più vecchia. «mine» segna quelle dell'ospite (le può togliere).
+  app.get<{ Params: { slug: string; pid: string }; Querystring: { key?: string } }>("/api/public/albums/:slug/photos/:pid/notes", async (req, reply) => {
+    const a = await reactable(req.params.slug, req.params.pid);
+    if (!a) return reply.code(404).send({ error: "Foto non trovata" });
+    const key = keyOf(req.query.key);
+    const { rows } = await pool.query("SELECT id, guest_name, guest_key, body, created_at FROM album_notes WHERE photo_id = $1 ORDER BY created_at LIMIT 200", [req.params.pid]);
+    return { notes: rows.map((r) => ({ id: r.id, name: r.guest_name, body: r.body, createdAt: r.created_at, mine: key !== null && r.guest_key === key })) };
+  });
+
+  app.post<{ Params: { slug: string; pid: string } }>("/api/public/albums/:slug/photos/:pid/notes", async (req, reply) => {
+    const b = (req.body ?? {}) as { key?: unknown; name?: unknown; body?: unknown };
+    const key = keyOf(b.key);
+    if (!key) return reply.code(400).send({ error: "Chiave non valida: ricarica la pagina" });
+    const name = text(b.name, 60);
+    if (!name) return reply.code(400).send({ error: "Scrivi il tuo nome" });
+    const body = typeof b.body === "string" ? b.body.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, ALBUM_LIMITS.noteChars) : "";
+    if (!body) return reply.code(400).send({ error: "Scrivi la dedica" });
+    const a = await reactable(req.params.slug, req.params.pid);
+    if (!a) return reply.code(404).send({ error: "Foto non trovata" });
+    const { rows: c } = await pool.query("SELECT count(*)::int AS n FROM album_notes WHERE album_id = $1 AND guest_key = $2", [a.id, key]);
+    if (c[0].n >= ALBUM_LIMITS.notesPerGuest) return reply.code(409).send({ error: "Hai già lasciato molte dediche: grazie!" });
+    const id = randomUUID();
+    const { rows } = await pool.query(
+      "INSERT INTO album_notes (id, album_id, photo_id, guest_key, guest_name, body) VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at",
+      [id, a.id, req.params.pid, key, name, body],
+    );
+    return reply.code(201).send({ id, name, body, createdAt: rows[0].created_at, mine: true });
+  });
+
+  app.delete<{ Params: { slug: string; nid: string }; Querystring: { key?: string } }>("/api/public/albums/:slug/notes/:nid", async (req, reply) => {
+    const a = await publicAlbum(req.params.slug);
+    const key = keyOf(req.query.key);
+    if (!a || !key || !UUID.test(req.params.nid)) return reply.code(404).send({ error: "Dedica non trovata" });
+    const { rowCount } = await pool.query("DELETE FROM album_notes WHERE id = $1 AND album_id = $2 AND guest_key = $3", [req.params.nid, a.id, key]);
+    if (!rowCount) return reply.code(404).send({ error: "Dedica non trovata" });
     return { ok: true };
   });
 

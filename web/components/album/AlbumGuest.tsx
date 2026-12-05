@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Camera, Check, ImagePlus, Loader2, Lock, PenLine, Trash2 } from "lucide-react";
+import { AlertCircle, Camera, Check, Download, Heart, ImagePlus, Loader2, Lock, MessageCircle, PenLine, Trash2 } from "lucide-react";
 import { Lightbox } from "./AlbumDashboard";
 import { decodeImage as decode, toJpeg } from "./image";
 import "./lightbox.css";
@@ -9,11 +9,12 @@ import "./lightbox.css";
 type Lang = "it" | "en";
 export type PublicAlbum = {
   title: string; eventDate: string | null; venue: string; eventType: string; welcome: string; accent: string; cover: string | null;
-  uploadsOpen: boolean; guestGallery: boolean; photos: number; guests: number;
+  uploadsOpen: boolean; guestGallery: boolean; photos: number; guests: number; reactions?: boolean;
   limits: { photoBytes: number; perGuest: number };
   remaining: number | null;
 };
-type Shot = { id: string; guestName: string; mine: boolean; url: string; thumb: string; createdAt: string };
+type Shot = { id: string; guestName: string; mine: boolean; url: string; thumb: string; createdAt: string; likes?: number; notes?: number; liked?: boolean };
+type Note = { id: string; name: string; body: string; createdAt: string; mine: boolean };
 type Item = { id: string; file: File; status: "waiting" | "preparing" | "uploading" | "done" | "error"; progress: number; preview?: string; error?: string };
 
 const MAX_SIDE = 2560;
@@ -60,7 +61,8 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
   const [key, setKey] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [remaining, setRemaining] = useState<number | null>(initial.remaining);
-  const [view, setView] = useState<"mine" | "all">(initial.guestGallery ? "all" : "mine");
+  const [view, setView] = useState<"mine" | "all" | "top">(initial.guestGallery ? "all" : "mine");
+  const reactions = !!initial.reactions && initial.guestGallery;
   const [shots, setShots] = useState<Shot[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
@@ -80,7 +82,7 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
 
   const loadShots = useCallback(async (offset: number, which = view) => {
     if (!key) return;
-    const q = new URLSearchParams({ offset: String(offset), key, ...(which === "mine" ? { mine: "1" } : {}) });
+    const q = new URLSearchParams({ offset: String(offset), key, ...(which === "mine" ? { mine: "1" } : which === "top" ? { sort: "top" } : {}) });
     const res = await fetch(`/api/public/albums/${slug}/photos?${q}`);
     if (!res.ok) return;
     const d = (await res.json()) as { photos: Shot[]; hasMore: boolean };
@@ -171,6 +173,16 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
     }
   }
 
+  // Mi piace: subito sulla pagina, poi confermato dal server (che rimanda il conteggio vero).
+  async function toggleLike(s: Shot, on = !s.liked) {
+    if (!key || !reactions || s.liked === on) return;
+    const patch = (likes: number, liked: boolean) => setShots((x) => x.map((y) => (y.id === s.id ? { ...y, likes, liked } : y)));
+    patch(Math.max(0, (s.likes ?? 0) + (on ? 1 : -1)), on);
+    const res = await fetch(`/api/public/albums/${slug}/photos/${s.id}/like`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, on }) }).catch(() => null);
+    if (res?.ok) { const d = (await res.json()) as { likes: number; liked: boolean }; patch(d.likes, d.liked); }
+    else patch(s.likes ?? 0, !!s.liked);
+  }
+
   const done = items.filter((i) => i.status === "done").length;
   const active = items.filter((i) => i.status === "waiting" || i.status === "preparing" || i.status === "uploading").length;
   const dateLabel = a.eventDate ? new Intl.DateTimeFormat(en ? "en-GB" : "it-IT", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${a.eventDate}T12:00:00`)) : "";
@@ -187,6 +199,8 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
         <span className="ag-rule" aria-hidden="true" />
         <p className="ag-welcome">{a.welcome || t("Condividete con noi le foto di questa giornata: le raccogliamo tutte qui.", "Share your photos of this day with us: we're collecting them all here.")}</p>
       </header>
+
+      <p className="ag-private"><Lock size={15} aria-hidden="true" /><span><b>{t("Album privato.", "Private album.")}</b> {t("Lo vede solo chi ha il link o il QR. Niente viene pubblicato sui social.", "Only people with the link or the QR can see it. Nothing is posted on social media.")}</span></p>
 
       {!a.uploadsOpen ? (
         <section className="ag-card ag-closed"><Lock size={18} aria-hidden="true" /><p>{t("Il caricamento delle foto è chiuso. Grazie a tutti!", "Photo uploads are closed. Thank you, everyone!")}</p></section>
@@ -239,7 +253,8 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
         <div className="ag-gallery-head">
           {a.guestGallery ? (
             <div className="ag-seg" role="tablist">
-              <button type="button" role="tab" aria-selected={view === "all"} className={view === "all" ? "is-on" : ""} onClick={() => setView("all")}>{t("Tutte le foto", "All photos")}</button>
+              <button type="button" role="tab" aria-selected={view === "all"} className={view === "all" ? "is-on" : ""} onClick={() => setView("all")}>{t("Album", "Album")}</button>
+              {reactions && <button type="button" role="tab" aria-selected={view === "top"} className={view === "top" ? "is-on" : ""} onClick={() => setView("top")}>{t("Più amate", "Most loved")}</button>}
               <button type="button" role="tab" aria-selected={view === "mine"} className={view === "mine" ? "is-on" : ""} onClick={() => setView("mine")}>{t("Le mie", "Mine")}</button>
             </div>
           ) : (
@@ -247,11 +262,21 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
           )}
         </div>
         {shots.length === 0 ? (
-          <p className="ag-empty">{view === "mine" ? t("Le foto che carichi compariranno qui.", "The photos you upload will appear here.") : t("Ancora nessuna foto: inizia tu!", "No photos yet: be the first!")}</p>
+          <p className="ag-empty">{view === "mine" ? t("Le foto che carichi compariranno qui.", "The photos you upload will appear here.") : view === "top" ? t("Ancora nessun mi piace: tocca due volte una foto che ti piace.", "No likes yet: double-tap a photo you love.") : t("Ancora nessuna foto: inizia tu!", "No photos yet: be the first!")}</p>
         ) : (
-          <ul className="ag-grid">
+          <ul className={`ag-grid${view === "all" ? " has-lead" : ""}`}>
             {shots.map((s, i) => (
-              <li key={s.id}><button type="button" onClick={() => setOpen(i)} aria-label={t(`Foto di ${s.guestName}`, `Photo by ${s.guestName}`)}><img src={s.thumb} alt="" loading="lazy" /></button></li>
+              <li key={s.id}>
+                <button type="button" onClick={() => setOpen(i)} aria-label={t(`Foto di ${s.guestName}`, `Photo by ${s.guestName}`)}>
+                  <img src={s.thumb} alt="" loading="lazy" />
+                  {reactions && ((s.likes ?? 0) > 0 || (s.notes ?? 0) > 0) && (
+                    <span className="ag-tile-meta">
+                      {(s.likes ?? 0) > 0 && <span className={s.liked ? "is-on" : ""}><Heart size={12} aria-hidden="true" />{s.likes}</span>}
+                      {(s.notes ?? 0) > 0 && <span><MessageCircle size={12} aria-hidden="true" />{s.notes}</span>}
+                    </span>
+                  )}
+                </button>
+              </li>
             ))}
           </ul>
         )}
@@ -261,16 +286,107 @@ export function AlbumGuest({ slug, initial, lang }: { slug: string; initial: Pub
       <footer className="ag-foot">The Bespoke Invite</footer>
 
       {open !== null && shots[open] && (
-        <Lightbox
-          photo={shots[open]}
+        <GuestViewer
+          shot={shots[open]}
+          slug={slug}
+          guestKey={key}
+          name={name}
+          onName={(n) => { setName(n); setDraftName(n); try { window.localStorage.setItem("bespoke-album-name", n); } catch { /* niente */ } }}
+          reactions={reactions}
           t={t}
-          when={new Intl.DateTimeFormat(en ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(shots[open].createdAt))}
+          en={en}
           onClose={() => setOpen(null)}
           onPrev={open > 0 ? () => setOpen(open - 1) : undefined}
           onNext={open < shots.length - 1 ? () => setOpen(open + 1) : undefined}
-          actions={shots[open].mine ? <button type="button" className="btn small alb-danger" onClick={() => removeMine(shots[open])}><Trash2 size={15} aria-hidden="true" />{t("Togli", "Remove")}</button> : undefined}
+          onLike={(on) => toggleLike(shots[open], on)}
+          onNotes={(n) => setShots((x) => x.map((y, i) => (i === open ? { ...y, notes: n } : y)))}
+          onRemove={shots[open].mine ? () => removeMine(shots[open]) : undefined}
         />
       )}
     </main>
+  );
+}
+
+// Foto aperta, sulla pagina degli ospiti: mi piace (anche con doppio tocco), scarica, dediche degli invitati.
+function GuestViewer({ shot, slug, guestKey, name, onName, reactions, t, en, onClose, onPrev, onNext, onLike, onNotes, onRemove }: {
+  shot: Shot; slug: string; guestKey: string; name: string; onName: (n: string) => void; reactions: boolean; t: (it: string, en: string) => string; en: boolean;
+  onClose: () => void; onPrev?: () => void; onNext?: () => void; onLike: (on?: boolean) => void; onNotes: (n: number) => void; onRemove?: () => void;
+}) {
+  const [notes, setNotes] = useState<Note[] | null>(null);
+  const [draft, setDraft] = useState("");
+  const [who, setWho] = useState(name);
+  const [writing, setWriting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [burst, setBurst] = useState(0);
+  useEffect(() => { setWho(name); }, [name]);
+  useEffect(() => {
+    setNotes(null); setWriting(false); setErr("");
+    if (!reactions) return;
+    let live = true;
+    fetch(`/api/public/albums/${slug}/photos/${shot.id}/notes?key=${guestKey}`).then((r) => (r.ok ? r.json() : { notes: [] })).then((d: { notes: Note[] }) => { if (live) setNotes(d.notes); }).catch(() => { if (live) setNotes([]); });
+    return () => { live = false; };
+  }, [shot.id, slug, guestKey, reactions]);
+
+  async function addNote(e: React.FormEvent) {
+    e.preventDefault();
+    const body = draft.trim();
+    const n = who.replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!body || !n) return;
+    setBusy(true); setErr("");
+    const res = await fetch(`/api/public/albums/${slug}/photos/${shot.id}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: guestKey, name: n, body }) }).catch(() => null);
+    setBusy(false);
+    const out = (await res?.json().catch(() => ({}))) as Note & { error?: string };
+    if (!res?.ok) { setErr(out?.error ?? t("Dedica non salvata, riprova", "Message not saved, try again")); return; }
+    if (n !== name) onName(n);
+    const next = [...(notes ?? []), out];
+    setNotes(next); onNotes(next.length); setDraft(""); setWriting(false);
+  }
+  async function removeNote(id: string) {
+    const res = await fetch(`/api/public/albums/${slug}/notes/${id}?key=${guestKey}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) return;
+    const next = (notes ?? []).filter((x) => x.id !== id);
+    setNotes(next); onNotes(next.length);
+  }
+  const like = () => { if (!shot.liked) { onLike(true); } setBurst((b) => b + 1); };
+  const when = new Intl.DateTimeFormat(en ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(shot.createdAt));
+  const likes = shot.likes ?? 0;
+
+  return (
+    <Lightbox
+      photo={shot}
+      t={t}
+      when={when}
+      onClose={onClose}
+      onPrev={onPrev}
+      onNext={onNext}
+      onDoubleTap={reactions ? like : undefined}
+      overlay={reactions && burst > 0 ? <Heart key={burst} className="alb-burst go" fill="currentColor" aria-hidden="true" /> : null}
+      actions={<>
+        {reactions && <button type="button" className={`btn small alb-like${shot.liked ? " is-on" : ""}`} aria-pressed={!!shot.liked} onClick={() => onLike(!shot.liked)}><Heart size={15} aria-hidden="true" />{likes === 1 ? t("1 mi piace", "1 like") : t(`${likes} mi piace`, `${likes} likes`)}</button>}
+        {reactions && <button type="button" className="btn small" onClick={() => setWriting((w) => !w)}><PenLine size={15} aria-hidden="true" />{t("Dedica", "Message")}</button>}
+        <a className="btn small" href={`${shot.url}?download=1`} aria-label={t("Scarica la foto", "Download the photo")}><Download size={15} aria-hidden="true" /></a>
+        {onRemove && <button type="button" className="btn small alb-danger" onClick={onRemove}><Trash2 size={15} aria-hidden="true" />{t("Togli", "Remove")}</button>}
+      </>}
+      below={reactions ? (
+        <section className="alb-notes" aria-label={t("Dediche", "Messages")}>
+          <h3>{t("Dediche", "Messages")}</h3>
+          {notes === null ? <p>{t("Carico…", "Loading…")}</p> : notes.length === 0 && !writing ? <p>{t("Ancora nessuna dedica. Lasciane una agli sposi!", "No messages yet. Leave one for the hosts!")}</p> : (
+            <ul>
+              {notes.map((n) => (
+                <li key={n.id}><q>{n.body}</q><cite>{n.name}{n.mine && <button type="button" onClick={() => removeNote(n.id)}>{t("togli", "remove")}</button>}</cite></li>
+              ))}
+            </ul>
+          )}
+          {writing && (
+            <form className="alb-note-form" onSubmit={addNote}>
+              {!name && <input className="alb-note-name" value={who} onChange={(e) => setWho(e.target.value)} maxLength={60} placeholder={t("Il tuo nome", "Your name")} autoComplete="name" required />}
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={280} placeholder={t("Scrivi qualcosa per gli sposi", "Write something for the hosts")} autoFocus required />
+              <div><span>{err || `${draft.length}/280`}</span><button type="submit" className="btn small" disabled={busy || !draft.trim() || !who.trim()}>{busy ? t("Invio…", "Sending…") : t("Lascia la dedica", "Leave the message")}</button></div>
+            </form>
+          )}
+        </section>
+      ) : undefined}
+    />
   );
 }

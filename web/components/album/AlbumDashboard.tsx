@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Eye, EyeOff, Images, LayoutDashboard, Link2, Printer, QrCode, Settings2, Trash2, Users, X,
+  ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Eye, EyeOff, Heart, Images, LayoutDashboard, Link2, MessageCircle, Printer, QrCode, Settings2, Trash2, Users, X,
 } from "lucide-react";
 import { EVENT_TYPES, eventPhrases, type EventType } from "@inviteme/shared";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -16,7 +16,7 @@ type Lang = "it" | "en";
 export type AlbumData = {
   id: string; slug: string; url: string; title: string; eventDate: string | null; venue: string; eventType: string;
   uploadsOpen: boolean; guestGallery: boolean;
-  settings: { welcome: string; accent: string; printMessage: string; cover: string | null };
+  settings: { welcome: string; accent: string; printMessage: string; cover: string | null; reactions?: boolean };
   stats: { photos: number; hidden: number; guests: number; bytes: number; lastUpload: string | null };
   zipParts: number;
   limits: { photos: number | null };
@@ -26,7 +26,15 @@ export type AlbumData = {
   planner: { id: string; title: string } | null;
   linkable?: { invitations: { id: string; title: string }[]; planners: { id: string; title: string }[] };
 };
-type Photo = { id: string; guestName: string; guestKey: string; width: number; height: number; bytes: number; hidden: boolean; createdAt: string; url: string; thumb: string };
+type Photo = { id: string; guestName: string; guestKey: string; width: number; height: number; bytes: number; hidden: boolean; createdAt: string; url: string; thumb: string; likes?: number; notes?: number };
+type Activity = {
+  likes: number; notes: number;
+  recent: { name: string; count: number; last: string; thumbs: string[] }[];
+  top: { id: string; guestName: string; likes: number; hidden: boolean; thumb: string }[];
+  leaders: { name: string; photos: number }[];
+  latestNotes: { id: string; photoId: string; name: string; body: string; createdAt: string; thumb: string }[];
+};
+type OwnerNote = { id: string; name: string; body: string; createdAt: string };
 type Guest = { key: string; name: string; photos: number; last: string };
 type Layout = "flyer" | "tent" | "cards" | "labels";
 type Paper = "A3" | "A4" | "A5" | "A6";
@@ -126,9 +134,31 @@ function QrImage({ url, size = 200 }: { url: string; size?: number }) {
 // ───────── Panoramica ─────────
 function Overview({ a, t, lang, fresh, limit, go, copyLink }: { a: AlbumData; t: T; lang: Lang; fresh: boolean; limit: number | null; go: (x: Tab) => void; copyLink: () => void }) {
   const [recent, setRecent] = useState<Photo[] | null>(null);
+  const [act, setAct] = useState<Activity | null>(null);
+  const loadAct = useCallback(() => {
+    fetch(`/api/albums/${a.id}/activity`).then((r) => (r.ok ? r.json() : null)).then((d: Activity | null) => { if (d) setAct(d); }).catch(() => {});
+  }, [a.id]);
   useEffect(() => {
     fetch(`/api/albums/${a.id}/photos`).then((r) => (r.ok ? r.json() : { photos: [] })).then((d: { photos: Photo[] }) => setRecent(d.photos.slice(0, 10))).catch(() => setRecent([]));
-  }, [a.id]);
+    loadAct();
+    // Novità dal vivo durante la festa: si aggiorna ogni 30 secondi finché la pagina è aperta.
+    const id = setInterval(() => { if (document.visibilityState === "visible") loadAct(); }, 30_000);
+    return () => clearInterval(id);
+  }, [a.id, loadAct]);
+  const ago = (iso: string) => {
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return t("adesso", "just now");
+    if (m < 60) return t(`${m} min fa`, `${m} min ago`);
+    const h = Math.round(m / 60);
+    if (h < 24) return t(`${h} ${h === 1 ? "ora" : "ore"} fa`, `${h}h ago`);
+    return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short" }).format(new Date(iso));
+  };
+  async function dropNote(id: string) {
+    if (!window.confirm(t("Togliere questa dedica?", "Remove this message?"))) return;
+    const res = await fetch(`/api/albums/${a.id}/notes/${id}`, { method: "DELETE" });
+    if (!res.ok) return toast.error(t("Operazione non riuscita", "Something went wrong"));
+    loadAct();
+  }
   const used = limit ? Math.min(100, Math.round((a.stats.photos / limit) * 100)) : 0;
   const last = a.stats.lastUpload ? new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(a.stats.lastUpload)) : "—";
   return (
@@ -152,7 +182,58 @@ function Overview({ a, t, lang, fresh, limit, go, copyLink }: { a: AlbumData; t:
         <div className="alb-kpi"><span>{t("Ospiti", "Guests")}</span><b>{a.stats.guests}</b><small>{t("hanno caricato foto", "uploaded photos")}</small></div>
         <div className="alb-kpi"><span>{t("Spazio", "Storage")}</span><b>{a.stats.bytes ? fmtBytes(a.stats.bytes) : "—"}</b><small>{a.stats.hidden ? t(`${a.stats.hidden} nascoste`, `${a.stats.hidden} hidden`) : t("nessuna nascosta", "none hidden")}</small></div>
         <div className="alb-kpi"><span>{t("Ultimo caricamento", "Last upload")}</span><b className="is-text">{last}</b></div>
+        {a.settings.reactions !== false && act && <div className="alb-kpi"><span>{t("Mi piace", "Likes")}</span><b>{act.likes}</b><small>{t(`${act.notes} ${act.notes === 1 ? "dedica" : "dediche"}`, `${act.notes} ${act.notes === 1 ? "message" : "messages"}`)}</small></div>}
       </section>
+
+      {act && act.recent.length > 0 && (
+        <div className="alb-live">
+          <section className="alb-card">
+            <div className="alb-card-head"><h2><span className="alb-live-dot" aria-hidden="true" />{t("Novità", "What's new")}</h2></div>
+            <ul className="alb-feed">
+              {act.recent.map((r, i) => (
+                <li key={i}>
+                  <span className="alb-av" aria-hidden="true">{r.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
+                  <span><b>{r.name}</b> {r.count === 1 ? t("ha aggiunto una foto", "added a photo") : t(`ha aggiunto ${r.count} foto`, `added ${r.count} photos`)}<small>{ago(r.last)}</small></span>
+                  <span className="alb-feed-th">{r.thumbs.slice(0, 2).map((u) => <img key={u} src={u} alt="" loading="lazy" />)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <div className="alb-live-side">
+            {a.settings.reactions !== false && act.top.length > 0 && (
+              <section className="alb-card">
+                <div className="alb-card-head"><h2><Heart size={17} aria-hidden="true" />{t("Le più amate", "Most loved")}</h2></div>
+                <div className="alb-podium">
+                  {act.top.map((p) => <button key={p.id} type="button" onClick={() => go("foto")} title={p.guestName}><img src={p.thumb} alt={t(`Foto di ${p.guestName}`, `Photo by ${p.guestName}`)} loading="lazy" /><em><Heart size={11} aria-hidden="true" />{p.likes}</em></button>)}
+                </div>
+              </section>
+            )}
+            {act.leaders.length > 1 && (
+              <section className="alb-card">
+                <div className="alb-card-head"><h2><Users size={17} aria-hidden="true" />{t("Chi ha scattato di più", "Top photographers")}</h2></div>
+                <ul className="alb-leaders">
+                  {act.leaders.map((l) => <li key={l.name}><span>{l.name}</span><i style={{ width: `${(l.photos / act.leaders[0].photos) * 100}%` }} /><b>{l.photos}</b></li>)}
+                </ul>
+              </section>
+            )}
+          </div>
+        </div>
+      )}
+
+      {a.settings.reactions !== false && act && act.latestNotes.length > 0 && (
+        <section className="alb-card">
+          <div className="alb-card-head"><h2><MessageCircle size={18} aria-hidden="true" />{t("Ultime dediche", "Latest messages")}</h2>{act.notes > act.latestNotes.length && <span className="hint">{t(`${act.notes} in tutto, le trovate anche nello ZIP`, `${act.notes} in all, also in the ZIP`)}</span>}</div>
+          <ul className="alb-dediche">
+            {act.latestNotes.map((n) => (
+              <li key={n.id}>
+                <img src={n.thumb} alt="" loading="lazy" />
+                <span><q>{n.body}</q><small>{n.name} · {ago(n.createdAt)}</small></span>
+                <button type="button" className="alb-icon" onClick={() => dropNote(n.id)} aria-label={t("Togli la dedica", "Remove the message")} title={t("Togli", "Remove")}><Trash2 size={15} /></button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="alb-card alb-share">
         <QrImage url={a.url} size={168} />
@@ -311,6 +392,7 @@ function PhotosTab({ a, t, lang, onStats }: { a: AlbumData; t: T; lang: Lang; on
                 {selecting && <span className="alb-tick" aria-hidden="true"><Check size={14} /></span>}
                 {p.hidden && <span className="alb-hidden-tag"><EyeOff size={12} aria-hidden="true" />{t("Nascosta", "Hidden")}</span>}
                 <span className="alb-photo-who">{p.guestName}</span>
+                {((p.likes ?? 0) > 0 || (p.notes ?? 0) > 0) && <span className="alb-photo-meta">{(p.likes ?? 0) > 0 && <span><Heart size={11} aria-hidden="true" />{p.likes}</span>}{(p.notes ?? 0) > 0 && <span><MessageCircle size={11} aria-hidden="true" />{p.notes}</span>}</span>}
               </button>
             </li>
           ))}
@@ -327,6 +409,7 @@ function PhotosTab({ a, t, lang, onStats }: { a: AlbumData; t: T; lang: Lang; on
           onClose={() => setOpen(null)}
           onPrev={open > 0 ? () => setOpen(open - 1) : undefined}
           onNext={open < photos.length - 1 ? () => setOpen(open + 1) : undefined}
+          below={(photos[open].likes ?? 0) > 0 || (photos[open].notes ?? 0) > 0 ? <OwnerNotes albumId={a.id} photo={photos[open]} t={t} onCount={(n) => setPhotos((list) => list.map((x, i) => (i === open ? { ...x, notes: n } : x)))} /> : undefined}
           actions={
             <>
               <a className="btn outline small" href={`${photos[open].url}?download=1`}><Download size={15} aria-hidden="true" />{t("Scarica", "Download")}</a>
@@ -342,7 +425,35 @@ function PhotosTab({ a, t, lang, onStats }: { a: AlbumData; t: T; lang: Lang; on
   );
 }
 
-export function Lightbox({ photo, t, when, onClose, onPrev, onNext, actions }: { photo: { url: string; thumb: string; guestName: string }; t: T; when: string; onClose: () => void; onPrev?: () => void; onNext?: () => void; actions?: React.ReactNode }) {
+// Sotto la foto aperta, per gli sposi: quanti mi piace e le dediche, ognuna si può togliere.
+function OwnerNotes({ albumId, photo, t, onCount }: { albumId: string; photo: Photo; t: T; onCount: (n: number) => void }) {
+  const [notes, setNotes] = useState<OwnerNote[] | null>(null);
+  useEffect(() => {
+    setNotes(null);
+    if (!photo.notes) { setNotes([]); return; }
+    let live = true;
+    fetch(`/api/albums/${albumId}/photos/${photo.id}/notes`).then((r) => (r.ok ? r.json() : { notes: [] })).then((d: { notes: OwnerNote[] }) => { if (live) setNotes(d.notes); }).catch(() => { if (live) setNotes([]); });
+    return () => { live = false; };
+  }, [albumId, photo.id, photo.notes]);
+  async function drop(id: string) {
+    if (!window.confirm(t("Togliere questa dedica?", "Remove this message?"))) return;
+    const res = await fetch(`/api/albums/${albumId}/notes/${id}`, { method: "DELETE" });
+    if (!res.ok) return toast.error(t("Operazione non riuscita", "Something went wrong"));
+    const next = (notes ?? []).filter((x) => x.id !== id);
+    setNotes(next); onCount(next.length);
+  }
+  const likes = photo.likes ?? 0;
+  return (
+    <section className="alb-notes" aria-label={t("Dediche", "Messages")}>
+      <h3>{likes > 0 && <><Heart size={14} aria-hidden="true" /> {likes === 1 ? t("1 mi piace", "1 like") : t(`${likes} mi piace`, `${likes} likes`)}{notes && notes.length > 0 ? " · " : ""}</>}{notes && notes.length > 0 ? t("Dediche", "Messages") : ""}</h3>
+      {notes === null ? <p>{t("Carico…", "Loading…")}</p> : notes.length > 0 && (
+        <ul>{notes.map((n) => <li key={n.id}><q>{n.body}</q><cite>{n.name}<button type="button" onClick={() => drop(n.id)}>{t("togli", "remove")}</button></cite></li>)}</ul>
+      )}
+    </section>
+  );
+}
+
+export function Lightbox({ photo, t, when, onClose, onPrev, onNext, actions, below, overlay, onDoubleTap }: { photo: { url: string; thumb: string; guestName: string }; t: T; when: string; onClose: () => void; onPrev?: () => void; onNext?: () => void; actions?: React.ReactNode; below?: React.ReactNode; overlay?: React.ReactNode; onDoubleTap?: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -354,8 +465,9 @@ export function Lightbox({ photo, t, when, onClose, onPrev, onNext, actions }: {
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; };
   }, [onClose, onPrev, onNext]);
-  // scorrimento col dito
+  // scorrimento col dito; doppio tocco sulla foto (mi piace, sulla pagina degli ospiti)
   const start = useRef<number | null>(null);
+  const lastTap = useRef(0);
   return (
     <div className="alb-lb" role="dialog" aria-modal="true" aria-label={t(`Foto di ${photo.guestName}`, `Photo by ${photo.guestName}`)} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       onTouchStart={(e) => { start.current = e.touches[0]?.clientX ?? null; }}
@@ -363,12 +475,17 @@ export function Lightbox({ photo, t, when, onClose, onPrev, onNext, actions }: {
       <button type="button" className="alb-lb-x" onClick={onClose} aria-label={t("Chiudi", "Close")}><X size={20} /></button>
       {onPrev && <button type="button" className="alb-lb-nav is-prev" onClick={onPrev} aria-label={t("Foto precedente", "Previous photo")}><ChevronLeft size={26} /></button>}
       {onNext && <button type="button" className="alb-lb-nav is-next" onClick={onNext} aria-label={t("Foto successiva", "Next photo")}><ChevronRight size={26} /></button>}
-      <figure className="alb-lb-fig">
-        <img key={photo.url} src={photo.url} alt="" style={{ backgroundImage: `url(${photo.thumb})` }} />
+      <figure className={`alb-lb-fig${below ? " has-below" : ""}`}>
+        <div className="alb-lb-img" onDoubleClick={onDoubleTap}
+          onTouchEnd={onDoubleTap ? (e) => { if (e.changedTouches.length !== 1) return; const now = Date.now(); if (now - lastTap.current < 320) { e.preventDefault(); lastTap.current = 0; onDoubleTap(); } else lastTap.current = now; } : undefined}>
+          <img key={photo.url} src={photo.url} alt="" style={{ backgroundImage: `url(${photo.thumb})` }} />
+          {overlay}
+        </div>
         <figcaption>
           <span><Users size={14} aria-hidden="true" />{photo.guestName}<small>{when}</small></span>
           {actions && <span className="alb-acts">{actions}</span>}
         </figcaption>
+        {below}
       </figure>
     </div>
   );
@@ -569,6 +686,10 @@ function SettingsTab({ a, t, lang, onSaved }: { a: AlbumData; t: T; lang: Lang; 
         <div className="alb-toggle">
           <span><b>{t("Gli ospiti vedono tutte le foto", "Guests see all photos")}</b><small>{t("Spento, ognuno vede solo le proprie. Voi le vedete sempre tutte.", "Off, each guest sees only their own. You always see them all.")}</small></span>
           <Switch checked={a.guestGallery} onChange={(v) => save({ guestGallery: v })} ariaLabel={t("Gli ospiti vedono tutte le foto", "Guests see all photos")} />
+        </div>
+        <div className="alb-toggle">
+          <span><b>{t("Mi piace e dediche", "Likes and messages")}</b><small>{t("Gli ospiti mettono mi piace e lasciano dediche sotto le foto. Le dediche le potete togliere voi.", "Guests like photos and leave messages under them. You can remove any message.")}</small></span>
+          <Switch checked={a.settings.reactions !== false} onChange={(v) => save({ reactions: v }, v ? t("Mi piace e dediche accesi.", "Likes and messages on.") : t("Mi piace e dediche spenti.", "Likes and messages off."))} ariaLabel={t("Mi piace e dediche", "Likes and messages")} />
         </div>
         <label className="demo-field alb-mt">
           <span>{t("Messaggio di benvenuto (facoltativo)", "Welcome message (optional)")}</span>
