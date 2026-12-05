@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Eye, EyeOff, Heart, Images, LayoutDashboard, Link2, MessageCircle, Palette, Printer, Settings2, Trash2, Users, X,
+  ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Eye, EyeOff, Heart, Images, LayoutDashboard, Link2, MessageCircle, Palette, Printer, QrCode, Settings2, Trash2, Users, X,
 } from "lucide-react";
 import { EVENT_TYPES, eventPhrases, type EventType } from "@inviteme/shared";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -124,18 +123,20 @@ export function AlbumDashboard({ initial, lang, fresh }: { initial: AlbumData; l
 
 type T = (it: string, en: string) => string;
 
-// QR della pagina degli ospiti, disegnato nel browser (SVG).
-function QrImage({ url, size = 200 }: { url: string; size?: number }) {
-  const [svg, setSvg] = useState("");
-  useEffect(() => {
-    void QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#1b1612", light: "#ffffff" } }).then(setSvg);
-  }, [url]);
-  return <span className="alb-qr" style={{ width: size, height: size }} role="img" aria-label="QR" dangerouslySetInnerHTML={{ __html: svg }} />;
-}
-
 // ───────── Panoramica ─────────
 function Overview({ a, t, lang, fresh, limit, go, copyLink, onSaved }: { a: AlbumData; t: T; lang: Lang; fresh: boolean; limit: number | null; go: (x: Tab) => void; copyLink: () => void; onSaved: (a: AlbumData) => void }) {
   const [busyOpen, setBusyOpen] = useState(false);
+  // "Album pronto": solo la prima volta che si apre l'album appena attivato, poi non torna più (nemmeno ricaricando).
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if (!fresh) return;
+    const k = `bespoke-album-welcomed:${a.id}`;
+    let seen = false;
+    try { seen = window.localStorage.getItem(k) === "1"; window.localStorage.setItem(k, "1"); } catch { /* senza memoria: si mostra una volta per visita */ }
+    if (!seen) setWelcome(true);
+    const u = new URL(window.location.href);
+    if (u.searchParams.has("nuovo")) { u.searchParams.delete("nuovo"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+  }, [fresh, a.id]);
   async function setOpenUploads(v: boolean) {
     setBusyOpen(true);
     const res = await fetch(`/api/albums/${a.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uploadsOpen: v }) });
@@ -175,14 +176,12 @@ function Overview({ a, t, lang, fresh, limit, go, copyLink, onSaved }: { a: Albu
   const last = a.stats.lastUpload ? new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(a.stats.lastUpload)) : "—";
   return (
     <div className="alb-grid">
-      {fresh && (
-        <section className="alb-card alb-welcome">
-          <span className="alb-welcome-ico"><Check size={20} aria-hidden="true" /></span>
-          <div>
-            <h2>{t("Il vostro album è pronto", "Your album is ready")}</h2>
-            <p>{t("Ora stampate il QR: segnaposto per i tavoli, una locandina all'ingresso o piccoli biglietti. Chi lo inquadra scrive il nome e carica le foto.", "Now print the QR: table cards, a poster at the entrance or small cards. Whoever scans it writes their name and uploads their photos.")}</p>
-          </div>
-          <button type="button" className="btn solid" onClick={() => go("stampa")}><Printer size={16} aria-hidden="true" />{t("Stampa il QR", "Print the QR")}</button>
+      {welcome && (
+        <section className="alb-welcome" role="status">
+          <span className="alb-welcome-ico"><Check size={16} aria-hidden="true" /></span>
+          <p><b>{t("Il vostro album è pronto.", "Your album is ready.")}</b> {t("Ora stampate il QR per i tavoli.", "Now print the QR for the tables.")}</p>
+          <button type="button" className="alb-link" onClick={() => go("stampa")}>{t("Stampa il QR", "Print the QR")} →</button>
+          <button type="button" className="alb-icon" onClick={() => setWelcome(false)} aria-label={t("Chiudi", "Close")}><X size={14} /></button>
         </section>
       )}
       <section className="alb-kpis" aria-label={t("Numeri", "Figures")}>
@@ -205,7 +204,7 @@ function Overview({ a, t, lang, fresh, limit, go, copyLink, onSaved }: { a: Albu
           <p className="alb-last">{t("Ultimo caricamento", "Last upload")}: {last}{a.stats.hidden ? t(` · ${a.stats.hidden} nascoste`, ` · ${a.stats.hidden} hidden`) : ""}</p>
         </section>
         <nav className="alb-quick" aria-label={t("Azioni rapide", "Quick actions")}>
-          <button type="button" onClick={() => go("stampa")}><span className="alb-quick-qr"><QrImage url={a.url} size={44} /></span>{t("Stampa il QR", "Print the QR")}</button>
+          <button type="button" onClick={() => go("stampa")}><QrCode size={22} aria-hidden="true" />{t("Stampa il QR", "Print the QR")}</button>
           {a.stats.photos > 0 ? <a href={`/api/albums/${a.id}/download`}><Download size={22} aria-hidden="true" />{t("Scarica lo ZIP", "Download ZIP")}</a> : <button type="button" disabled><Download size={22} aria-hidden="true" />{t("Scarica lo ZIP", "Download ZIP")}</button>}
           <button type="button" onClick={() => go("impostazioni")}><Images size={22} aria-hidden="true" />{t("Copertina", "Cover")}</button>
           <button type="button" onClick={() => go("impostazioni")}><Palette size={22} aria-hidden="true" />{t("Colore", "Colour")}</button>

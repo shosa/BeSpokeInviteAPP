@@ -35,9 +35,11 @@
 .alb-mt { margin-top: 14px; }
 .alb-label { display: block; margin: 14px 0 8px; font-size: 13px; color: var(--ink-soft); }
 
-.alb-welcome { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; background: linear-gradient(120deg, #f4f8f1, #e7efe2); border-color: #cfe0c6; }
-.alb-welcome-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #3f8f3a; color: #fff; }
-.alb-welcome p { margin: 4px 0 0; color: var(--ink-soft); }
+.alb-welcome { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; border: 1px solid #cfe0c6; border-radius: 14px; background: #f1f7ee; }
+.alb-welcome-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #3f8f3a; color: #fff; }
+.alb-welcome p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.alb-welcome p b { color: var(--ink); font-weight: 500; }
+.alb-welcome .alb-icon { width: 28px; height: 28px; }
 
 .alb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .alb-kpi { display: grid; gap: 4px; align-content: start; padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper-light); }
@@ -163,7 +165,7 @@
   .alb-head-acts .btn { flex: 1 1 auto; justify-content: center; }
   .alb-share { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .alb-share-body { justify-items: center; }
-  .alb-welcome { grid-template-columns: 1fr; }
+  .alb-welcome { grid-template-columns: auto minmax(0, 1fr) auto; } .alb-welcome .alb-link { grid-column: 2; grid-row: 2; justify-self: start; }
   .alb-how, .alb-act-opts { grid-template-columns: 1fr; }
   .alb-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .alb-photo { border-radius: 8px; }
@@ -252,3 +254,8 @@
 .alb-quick-qr .alb-qr { padding: 3px; border-radius: 8px; }
 @media (max-width: 860px) { .alb-ctl { grid-template-columns: minmax(0, 1fr); } .alb-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } .alb-quick > button, .alb-quick > a { min-height: 88px; font-size: 12.5px; } }
 @media (max-width: 520px) { .alb-hero { padding: 18px; } .alb-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* La card "Album aperto" non sfora: il link si accorcia con i puntini. */
+.alb-open > * { min-width: 0; }
+.alb-open .alb-url { display: flex; align-items: center; gap: 8px; overflow-wrap: normal; }
+.alb-open .alb-url code { min-width: 0; }
+.alb-open .alb-toggle span { min-width: 0; }
