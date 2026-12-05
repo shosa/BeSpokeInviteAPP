@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Eye, EyeOff, Heart, Images, LayoutDashboard, Link2, MessageCircle, Printer, QrCode, Settings2, Trash2, Users, X,
+  ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Eye, EyeOff, Heart, Images, LayoutDashboard, Link2, MessageCircle, Palette, Printer, Settings2, Trash2, Users, X,
 } from "lucide-react";
 import { EVENT_TYPES, eventPhrases, type EventType } from "@inviteme/shared";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -88,16 +88,17 @@ export function AlbumDashboard({ initial, lang, fresh }: { initial: AlbumData; l
   return (
     <main className="alb" style={{ ["--alb-accent" as string]: a.settings.accent }}>
       <a className="alb-back" href="/account#album"><ArrowLeft size={15} aria-hidden="true" />{t("La mia area", "My account")}</a>
-      <header className="alb-head">
-        <div className="alb-head-id">
-          <span className="alb-kicker">{t("Album fotografico", "Photo album")}</span>
+      {/* Copertina, come la vedono gli ospiti: la foto degli sposi o l'illustrazione del tipo di evento. */}
+      <header className="alb-hero">
+        {a.settings.cover ? <img src={a.settings.cover} alt="" /> : <CoverArt eventType={a.eventType} className="alb-hero-art" id="hero" />}
+        <div className="alb-hero-id">
+          <span className={`alb-state${a.uploadsOpen ? " is-open" : ""}`}><i />{a.uploadsOpen ? t("Album aperto", "Album open") : t("Album chiuso", "Album closed")}</span>
           <h1>{a.title || t("Il vostro album", "Your album")}</h1>
           <p>{[dateLabel, a.venue].filter(Boolean).join(" · ") || t("Data e luogo da aggiungere nelle impostazioni", "Add date and venue in the settings")}</p>
-          <span className={`alb-state${a.uploadsOpen ? " is-open" : ""}`}><i />{a.uploadsOpen ? t("Gli ospiti possono caricare foto", "Guests can upload photos") : t("Caricamento chiuso", "Uploads closed")}</span>
         </div>
-        <div className="alb-head-acts">
-          <button type="button" className="btn outline small" onClick={copyLink}><Copy size={15} aria-hidden="true" />{t("Copia il link", "Copy the link")}</button>
-          <a className="btn outline small" href={a.url} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />{t("Pagina degli ospiti", "Guest page")}</a>
+        <div className="alb-hero-acts">
+          <button type="button" className="btn small" onClick={copyLink}><Copy size={15} aria-hidden="true" />{t("Copia il link", "Copy the link")}</button>
+          <a className="btn small" href={a.url} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />{t("Pagina degli ospiti", "Guest page")}</a>
         </div>
       </header>
 
@@ -113,7 +114,7 @@ export function AlbumDashboard({ initial, lang, fresh }: { initial: AlbumData; l
         })}
       </nav>
 
-      {tab === "panoramica" && <Overview a={a} t={t} lang={lang} fresh={fresh} limit={limit} go={go} copyLink={copyLink} />}
+      {tab === "panoramica" && <Overview a={a} t={t} lang={lang} fresh={fresh} limit={limit} go={go} copyLink={copyLink} onSaved={setA} />}
       {tab === "foto" && <PhotosTab a={a} t={t} lang={lang} onStats={(stats) => setA((x) => ({ ...x, stats }))} />}
       {tab === "stampa" && <PrintTab a={a} t={t} lang={lang} />}
       {tab === "impostazioni" && <SettingsTab a={a} t={t} lang={lang} onSaved={setA} />}
@@ -133,7 +134,17 @@ function QrImage({ url, size = 200 }: { url: string; size?: number }) {
 }
 
 // ───────── Panoramica ─────────
-function Overview({ a, t, lang, fresh, limit, go, copyLink }: { a: AlbumData; t: T; lang: Lang; fresh: boolean; limit: number | null; go: (x: Tab) => void; copyLink: () => void }) {
+function Overview({ a, t, lang, fresh, limit, go, copyLink, onSaved }: { a: AlbumData; t: T; lang: Lang; fresh: boolean; limit: number | null; go: (x: Tab) => void; copyLink: () => void; onSaved: (a: AlbumData) => void }) {
+  const [busyOpen, setBusyOpen] = useState(false);
+  async function setOpenUploads(v: boolean) {
+    setBusyOpen(true);
+    const res = await fetch(`/api/albums/${a.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uploadsOpen: v }) });
+    setBusyOpen(false);
+    if (!res.ok) return toast.error(t("Operazione non riuscita", "Something went wrong"));
+    const out = (await res.json()) as AlbumData;
+    onSaved({ ...a, ...out, linkable: a.linkable });
+    toast.success(v ? t("Album aperto: gli ospiti possono aggiungere foto.", "Album open: guests can add photos.") : t("Album chiuso: gli ospiti possono solo sfogliare.", "Album closed: guests can only browse."));
+  }
   const [recent, setRecent] = useState<Photo[] | null>(null);
   const [act, setAct] = useState<Activity | null>(null);
   const loadAct = useCallback(() => {
@@ -175,16 +186,31 @@ function Overview({ a, t, lang, fresh, limit, go, copyLink }: { a: AlbumData; t:
         </section>
       )}
       <section className="alb-kpis" aria-label={t("Numeri", "Figures")}>
-        <div className="alb-kpi">
-          <span>{t("Foto", "Photos")}</span>
-          <b>{a.stats.photos}{limit ? <small> / {limit}</small> : null}</b>
-          {limit ? <span className="alb-bar" role="img" aria-label={`${used}%`}><i style={{ width: `${used}%` }} /></span> : <small>{t("senza limite", "unlimited")}</small>}
-        </div>
-        <div className="alb-kpi"><span>{t("Ospiti", "Guests")}</span><b>{a.stats.guests}</b><small>{t("hanno caricato foto", "uploaded photos")}</small></div>
-        <div className="alb-kpi"><span>{t("Spazio", "Storage")}</span><b>{a.stats.bytes ? fmtBytes(a.stats.bytes) : "—"}</b><small>{a.stats.hidden ? t(`${a.stats.hidden} nascoste`, `${a.stats.hidden} hidden`) : t("nessuna nascosta", "none hidden")}</small></div>
-        <div className="alb-kpi"><span>{t("Ultimo caricamento", "Last upload")}</span><b className="is-text">{last}</b></div>
-        {a.settings.reactions !== false && act && <div className="alb-kpi"><span>{t("Mi piace", "Likes")}</span><b>{act.likes}</b><small>{t(`${act.notes} ${act.notes === 1 ? "dedica" : "dediche"}`, `${act.notes} ${act.notes === 1 ? "message" : "messages"}`)}</small></div>}
+        <div className="alb-kpi"><b>{a.stats.photos}</b><span>{t("foto", "photos")}</span></div>
+        <div className="alb-kpi"><b>{a.stats.guests}</b><span>{t("invitati", "guests")}</span></div>
+        <div className="alb-kpi"><b>{act ? act.likes : "—"}</b><span>{t("mi piace", "likes")}</span></div>
       </section>
+
+      <div className="alb-ctl">
+        <section className="alb-card alb-open">
+          <div className="alb-toggle">
+            <span><b>{a.uploadsOpen ? t("Album aperto", "Album open") : t("Album chiuso", "Album closed")}</b><small>{a.uploadsOpen ? t("Gli invitati possono aggiungere foto", "Guests can add photos") : t("Gli invitati possono solo sfogliare", "Guests can only browse")}</small></span>
+            <Switch checked={a.uploadsOpen} disabled={busyOpen} onChange={setOpenUploads} ariaLabel={t("Album aperto", "Album open")} />
+          </div>
+          <div className="alb-url"><Link2 size={15} aria-hidden="true" /><code>{a.url.replace(/^https?:\/\//, "")}</code><button type="button" className="alb-icon" onClick={copyLink} aria-label={t("Copia il link", "Copy the link")}><Copy size={15} /></button></div>
+          <div className="alb-cap">
+            <span><b>{t("Spazio dell'album", "Album capacity")}</b><small>{limit ? t(`${a.stats.photos} di ${limit} foto`, `${a.stats.photos} of ${limit} photos`) : t(`${a.stats.photos} foto, senza limite`, `${a.stats.photos} photos, no limit`)}{a.stats.bytes ? ` · ${fmtBytes(a.stats.bytes)}` : ""}</small></span>
+            {limit ? <span className="alb-bar" role="img" aria-label={`${used}%`}><i style={{ width: `${used}%` }} /></span> : null}
+          </div>
+          <p className="alb-last">{t("Ultimo caricamento", "Last upload")}: {last}{a.stats.hidden ? t(` · ${a.stats.hidden} nascoste`, ` · ${a.stats.hidden} hidden`) : ""}</p>
+        </section>
+        <nav className="alb-quick" aria-label={t("Azioni rapide", "Quick actions")}>
+          <button type="button" onClick={() => go("stampa")}><span className="alb-quick-qr"><QrImage url={a.url} size={44} /></span>{t("Stampa il QR", "Print the QR")}</button>
+          {a.stats.photos > 0 ? <a href={`/api/albums/${a.id}/download`}><Download size={22} aria-hidden="true" />{t("Scarica lo ZIP", "Download ZIP")}</a> : <button type="button" disabled><Download size={22} aria-hidden="true" />{t("Scarica lo ZIP", "Download ZIP")}</button>}
+          <button type="button" onClick={() => go("impostazioni")}><Images size={22} aria-hidden="true" />{t("Copertina", "Cover")}</button>
+          <button type="button" onClick={() => go("impostazioni")}><Palette size={22} aria-hidden="true" />{t("Colore", "Colour")}</button>
+        </nav>
+      </div>
 
       {act && act.recent.length > 0 && (
         <div className="alb-live">
@@ -236,18 +262,6 @@ function Overview({ a, t, lang, fresh, limit, go, copyLink }: { a: AlbumData; t:
         </section>
       )}
 
-      <section className="alb-card alb-share">
-        <QrImage url={a.url} size={168} />
-        <div className="alb-share-body">
-          <h2><QrCode size={18} aria-hidden="true" />{t("Il QR del vostro album", "Your album's QR code")}</h2>
-          <p className="hint">{t("Porta gli ospiti alla pagina dove scrivono il nome e caricano le foto. Funziona con la fotocamera di qualunque telefono.", "It takes guests to the page where they write their name and upload photos. It works with any phone camera.")}</p>
-          <div className="alb-url"><code>{a.url.replace(/^https?:\/\//, "")}</code><button type="button" className="alb-icon" onClick={copyLink} aria-label={t("Copia il link", "Copy the link")}><Copy size={15} /></button></div>
-          <div className="alb-acts">
-            <button type="button" className="btn solid small" onClick={() => go("stampa")}><Printer size={15} aria-hidden="true" />{t("Stampa segnaposto e locandine", "Print table cards and posters")}</button>
-            <a className="btn outline small" href={`/api/albums/${a.id}/qr.svg`}><Download size={15} aria-hidden="true" />{t("Scarica il QR (SVG)", "Download the QR (SVG)")}</a>
-          </div>
-        </div>
-      </section>
 
       <section className="alb-card">
         <div className="alb-card-head">

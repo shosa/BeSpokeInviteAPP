@@ -215,3 +215,40 @@
 @media (max-width: 860px) { .alb-live { grid-template-columns: minmax(0, 1fr); } }
 .alb-cover-prev { position: relative; overflow: hidden; }
 .alb-cover-art, .alb-cover-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Allineato alla proposta "album dei ricordi": copertina come la vedono gli ospiti, tre numeri, stato e spazio, azioni rapide. */
+.alb-hero { position: relative; min-height: clamp(220px, 32vw, 300px); border-radius: 22px; overflow: hidden; color: #fff; background: #2a2119; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 22px 24px; box-sizing: border-box; }
+.alb-hero > img, .alb-hero-art, .alb-hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.alb-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20, 12, 6, 0.72), rgba(20, 12, 6, 0.15) 70%), linear-gradient(180deg, transparent 40%, rgba(20, 12, 6, 0.45)); }
+.alb-hero-id, .alb-hero-acts { position: relative; z-index: 1; }
+.alb-hero-id { display: grid; gap: 6px; min-width: 0; }
+.alb-hero h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.04; overflow-wrap: anywhere; color: #fff; }
+.alb-hero p { margin: 0; font-size: 14.5px; opacity: 0.9; }
+.alb-hero .alb-state { margin: 0 0 4px; background: rgba(255, 255, 255, 0.16); color: #fff; backdrop-filter: blur(6px); }
+.alb-hero .alb-state.is-open { background: rgba(227, 241, 225, 0.92); color: #2f5a2a; }
+.alb-hero-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.alb-hero-acts .btn { background: rgba(255, 255, 255, 0.94); color: #1c1712; border-color: transparent; }
+.alb-hero-acts .btn:hover { background: #fff; }
+.alb-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px; }
+.alb-kpi { gap: 2px; padding: 14px 16px; border-radius: 16px; }
+.alb-kpi b { font-size: 2.1rem; }
+.alb-kpi > span { order: 2; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.alb-ctl { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.alb-open { display: grid; gap: 14px; }
+.alb-open .alb-toggle { margin: 0; padding: 0; border: 0; }
+.alb-open .alb-url { justify-content: flex-start; color: var(--ink-soft); }
+.alb-open .alb-url code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alb-cap { display: grid; gap: 8px; }
+.alb-cap > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 14px; }
+.alb-cap small { color: var(--ink-soft); font-size: 13px; }
+.alb-cap .alb-bar { margin: 0; height: 8px; }
+.alb-cap .alb-bar i { background: linear-gradient(90deg, #d9b46a, var(--alb-accent)); }
+.alb-last { margin: 0; font-size: 12.5px; color: var(--ink-soft); }
+.alb-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.alb-quick > button, .alb-quick > a { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 104px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper-light); color: var(--ink); font: inherit; font-size: 13.5px; text-decoration: none; cursor: pointer; }
+.alb-quick > button:hover, .alb-quick > a:hover { background: var(--paper); }
+.alb-quick > button:disabled { opacity: 0.5; cursor: default; }
+.alb-quick svg { color: var(--alb-accent); }
+.alb-quick-qr .alb-qr { padding: 3px; border-radius: 8px; }
+@media (max-width: 860px) { .alb-ctl { grid-template-columns: minmax(0, 1fr); } .alb-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } .alb-quick > button, .alb-quick > a { min-height: 88px; font-size: 12.5px; } }
+@media (max-width: 520px) { .alb-hero { padding: 18px; } .alb-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

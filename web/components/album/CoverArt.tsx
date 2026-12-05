@@ -12,7 +12,6 @@ const SCENES: Record<string, { motif: number; pal: Pal; seed: number }> = {
   graduation: { motif: 7, pal: ["#ece5cb", "#b9b48a", "#454529"], seed: 7 },
   other: { motif: 6, pal: ["#f8e8d6", "#e5b68a", "#7a5422"], seed: 4 },
 };
-const NIGHT = "#1c2532";
 const DUSK = "#2d2442";
 
 export function coverScene(eventType: string, id = "cv"): string {
@@ -24,8 +23,10 @@ export function coverScene(eventType: string, id = "cv"): string {
   let o = `<svg viewBox="0 0 100 125" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="100" height="125" fill="url(#${g})"/>`;
   for (let k = 0; k < 9; k++) o += `<circle cx="${(r() * 100).toFixed(1)}" cy="${(r() * 75).toFixed(1)}" r="${(3 + r() * 9).toFixed(1)}" fill="#fff" opacity="${(0.08 + r() * 0.18).toFixed(2)}"/>`;
   const m = sc.motif;
+  // Matrimonio: due fedi intrecciate sopra colline al tramonto.
   if (m === 0) {
-    o += `<circle cx="70" cy="52" r="13" fill="#fff" opacity=".45"/><path d="M0 98Q50 82 100 100V125H0Z" fill="${c}"/><circle cx="43" cy="62" r="3.4" fill="${c}"/><path d="M38 99L43 67L49 99Z" fill="${c}"/><circle cx="55" cy="60" r="3.6" fill="${c}"/><path d="M51.5 99V66h7V99Z" fill="${c}"/><path d="M47 72l5-3" stroke="${c}" stroke-width="2"/>`;
+    o += `<circle cx="72" cy="40" r="12" fill="#fff" opacity=".4"/><path d="M0 92Q30 80 60 90T100 86V125H0Z" fill="${c}" opacity=".35"/><path d="M0 104Q40 94 100 106V125H0Z" fill="${c}" opacity=".7"/>`;
+    o += `<circle cx="44" cy="62" r="13" fill="none" stroke="#f3d48a" stroke-width="4.5"/><circle cx="57" cy="62" r="13" fill="none" stroke="#fbe7b6" stroke-width="4.5"/><path d="M34 55a12 12 0 0 1 7-6" stroke="#fff" stroke-width="1.4" fill="none"/><path d="M57 44l3-5 3 5-3 3z" fill="#fff"/>`;
   }
   if (m === 1) {
     const fl = (x: number, a: number) => `<g transform="rotate(${a} ${x} 80)" fill="none" stroke="${c}" stroke-width="1.6"><path d="M${x - 6} 36h12l-2 26q-4 5-8 0z" fill="#fff" fill-opacity=".25"/><path d="M${x} 66v20M${x - 6} 87h12"/></g>`;
@@ -45,8 +46,11 @@ export function coverScene(eventType: string, id = "cv"): string {
       const t = k / 10, x = -5 + t * 110, y = (1 - t) * (1 - t) * 30 + 2 * (1 - t) * t * 58 + t * t * 26 + 3;
       o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#ffd98a" opacity=".25"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.7" fill="#ffe7b0"/>`;
     }
+    // Compleanno: palloncini sotto le lucine, coriandoli.
     if (m === 5) {
-      for (let k = 0; k < 7; k++) { const x = 6 + k * 15 + r() * 4, h = r() * 6; o += `<circle cx="${x.toFixed(1)}" cy="${(88 - h).toFixed(1)}" r="5" fill="${NIGHT}"/><path d="M${(x - 8).toFixed(1)} 125V${(100 - h).toFixed(1)}q8-8 16 0V125z" fill="${NIGHT}"/>`; }
+      const balloons: [number, number, string][] = [[30, 74, "#e07a8c"], [50, 66, "#f3c26b"], [69, 76, "#8fb3c9"]];
+      for (const [x, y, f] of balloons) o += `<path d="M${x} ${y + 13}q-3 10 2 20t0 20" stroke="#f6eedf" stroke-width=".6" fill="none"/><ellipse cx="${x}" cy="${y}" rx="9" ry="11.5" fill="${f}"/><ellipse cx="${x - 3}" cy="${y - 4}" rx="2.2" ry="3.4" fill="#fff" opacity=".45"/><path d="M${x - 1.5} ${y + 11.5}h3l-1.5 2z" fill="${f}"/>`;
+      for (let k = 0; k < 18; k++) o += `<rect x="${(r() * 100).toFixed(1)}" y="${(40 + r() * 80).toFixed(1)}" width="1.6" height="3" rx=".5" fill="${["#f3c26b", "#e07a8c", "#8fb3c9", "#fff"][k % 4]}" transform="rotate(${Math.round(r() * 90)} ${(r() * 100).toFixed(1)} 80)" opacity=".8"/>`;
     } else {
       o += `<rect y="92" width="100" height="33" fill="${DUSK}"/>`;
       for (let k = 0; k < 4; k++) { const x = 22 + k * 19, h = 12 + r() * 12; o += `<circle cx="${x}" cy="${(88 - h).toFixed(1)}" r="7" fill="#ffd38a" opacity=".25"/><rect x="${x - 2}" y="${(92 - h).toFixed(1)}" width="4" height="${h.toFixed(1)}" fill="#f6eedf"/><ellipse cx="${x}" cy="${(88 - h).toFixed(1)}" rx="1.6" ry="3" fill="#ffd38a"/>`; }
