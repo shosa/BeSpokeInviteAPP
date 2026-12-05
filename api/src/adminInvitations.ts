@@ -112,7 +112,13 @@ export function registerAdminInvitations(app: FastifyInstance, requireAdmin: Gua
   app.patch<{ Params: { id: string } }>("/api/admin/invitations/:id", async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return;
     if (!UUID.test(req.params.id)) return reply.code(404).send({ error: "Invito non trovato" });
-    const body = (req.body ?? {}) as { reopenEdit?: boolean; assistantCalls?: unknown; addAssistantBonus?: unknown };
+    const body = (req.body ?? {}) as { reopenEdit?: boolean; assistantCalls?: unknown; addAssistantBonus?: unknown; reopenThemeChange?: unknown };
+    // Il cambio unico di template torna disponibile (il cliente lo ha già usato).
+    if (body.reopenThemeChange === true) {
+      const { rowCount } = await pool.query("UPDATE invitations SET theme_changed_at = NULL WHERE id = $1", [req.params.id]);
+      if (!rowCount) return reply.code(404).send({ error: "Invito non trovato" });
+      return { ok: true };
+    }
     // Crediti BeSpoke AI in regalo: si sommano al limite della console per questo invito (anche per scusarsi di un disguido).
     if (typeof body.addAssistantBonus === "number" && Number.isInteger(body.addAssistantBonus) && body.addAssistantBonus >= 1 && body.addAssistantBonus <= 1000) {
       const { rows } = await pool.query("UPDATE invitations SET assistant_bonus = assistant_bonus + $2 WHERE id = $1 RETURNING assistant_bonus", [req.params.id, body.addAssistantBonus]);

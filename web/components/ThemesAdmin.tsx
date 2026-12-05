@@ -17,6 +17,10 @@ import { ThemeLivePreview } from "./ThemeLivePreview";
 // L'invito completo si apre con «Apri anteprima».
 // Un tema caricato nasce disattivato: si controlla con l'anteprima e poi si attiva.
 type UploadError = { error?: string; details?: string[]; code?: string };
+// Salute di un template (GET /api/admin/themes/health): pubblicazione, tempi, visite, risposte, cambi di template.
+type Health = { n: number; published: number; days: number | null; views: number | null; rsvps: number | null; out: number; in: number };
+// Da guardare: scelto almeno 2 volte e pubblicato meno della metà delle volte, oppure lasciato per un altro template.
+const needsLook = (h?: Health) => !!h && ((h.n >= 2 && h.published / h.n < 0.5) || h.out > 0);
 
 // kind="savethedate": la stessa gestione per i template Save the date (la console li mostra in una voce a sé).
 export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catalog: Catalog; onChanged: () => void; kind?: "invitation" | "savethedate" }) {
@@ -27,11 +31,13 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
   const [problem, setProblem] = useState<{ title: string; details: string[] } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [usage, setUsage] = useState<Record<string, number>>({});
-  const [view, setView] = useState<"tutti" | "scelti" | "mai" | "off" | "premium">("tutti");
+  const [health, setHealth] = useState<Record<string, Health>>({});
+  const [view, setView] = useState<"tutti" | "scelti" | "mai" | "off" | "premium" | "guardare">("tutti");
   const [mode, setMode] = useViewMode(kind === "savethedate" ? "template-std" : "template");
   const [cat, setCat] = useState<string>(""); // filtro per categoria: "" tutte, "-" senza categoria
   useEffect(() => {
     fetch("/api/admin/themes/usage").then((r) => (r.ok ? r.json() : {})).then(setUsage).catch(() => setUsage({}));
+    fetch("/api/admin/themes/health").then((r) => (r.ok ? r.json() : {})).then(setHealth).catch(() => setHealth({}));
   }, [catalog]);
   // Ordine: i più usati in alto; i disattivati (spesso appena caricati) in cima nella loro vista.
   const shown = useMemo(() => {
@@ -42,8 +48,12 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
     if (view === "mai") return byCat.filter((x) => !usage[x.manifest.id]);
     if (view === "off") return byCat.filter((x) => !x.enabled);
     if (view === "premium") return byCat.filter((x) => x.premium);
+    if (view === "guardare") return byCat.filter((x) => needsLook(health[x.manifest.id])).sort((a, b) => (health[b.manifest.id]?.out ?? 0) - (health[a.manifest.id]?.out ?? 0));
     return byCat;
-  }, [catalog, usage, view, cat]);
+  }, [catalog, usage, view, cat, health]);
+  const lookCount = catalog.themes.filter((x) => needsLook(health[x.manifest.id])).length;
+  const std = kind === "savethedate";
+  const fmt1 = (v: number) => v.toLocaleString(lang === "en" ? "en-GB" : "it-IT", { maximumFractionDigits: 1 });
   const never = catalog.themes.filter((x) => !usage[x.manifest.id]).length;
   const off = catalog.themes.filter((x) => !x.enabled).length;
   const premiumCount = catalog.themes.filter((x) => x.premium).length;
@@ -140,7 +150,7 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
 
       <div className="tpl-bar">
         <div className="tpl-filters" role="group" aria-label={t("Filtri", "Filters")}>
-        {([["tutti", t("Tutti", "All"), catalog.themes.length], ["scelti", t("Scelti dai clienti", "Chosen by customers"), catalog.themes.length - never], ["mai", t("Mai scelti", "Never chosen"), never], ["off", t("Disattivati", "Disabled"), off], ["premium", "Premium", premiumCount]] as const).map(([v, label, n]) => (
+        {([["tutti", t("Tutti", "All"), catalog.themes.length], ["scelti", t("Scelti dai clienti", "Chosen by customers"), catalog.themes.length - never], ["mai", t("Mai scelti", "Never chosen"), never], ["off", t("Disattivati", "Disabled"), off], ["premium", "Premium", premiumCount], ["guardare", t("Da guardare", "Worth a look"), lookCount]] as const).map(([v, label, n]) => (
           <button key={v} type="button" className={view === v ? "is-on" : ""} aria-pressed={view === v} onClick={() => setView(v)}>{label}<b>{n}</b></button>
         ))}
         </div>
@@ -162,6 +172,11 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
                   <th className="c-thumb" aria-label={t("Anteprima", "Preview")} />
                   <th>{t("Template", "Template")}</th>
                   <th className="c-num">{t("Inviti", "Invitations")}</th>
+                  <th className="c-num" title={t("Inviti arrivati alla pubblicazione", "Invitations that got published")}>{t("Online", "Live")}</th>
+                  <th className="c-num hide-sm" title={t("Giorni dall'attivazione alla prima pubblicazione (mediana)", "Days from activation to first publish (median)")}>{t("Giorni", "Days")}</th>
+                  <th className="c-num hide-sm" title={t("Visite medie degli inviti online", "Average visits of live invitations")}>{t("Visite", "Visits")}</th>
+                  {!std && <th className="c-num hide-sm" title={t("Risposte RSVP medie degli inviti online", "Average RSVP replies of live invitations")}>{t("Risposte", "Replies")}</th>}
+                  <th className="c-num" title={t("Cambi di template: lasciato per un altro / scelto al posto di un altro", "Template changes: left for another / picked instead of another")}>{t("Cambi", "Changes")}</th>
                   <th className="hide-sm">{t("Categorie", "Categories")}</th>
                   <th className="hide-md">{t("Caratteristiche", "Features")}</th>
                   <th className="c-sw">{t("Attivo", "Active")}</th>
@@ -177,6 +192,17 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
                       <td className="c-thumb"><span className="tpl-mini" style={{ background: m.themeColor }}>{m.kind === "savethedate" ? null : m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" />}</span></td>
                       <td><b>{themeCopy(m, lang)}{th.isNew && <span className="tpl-new">{t("Nuovo", "New")}</span>}</b><small>{m.id}</small></td>
                       <td className="c-num">{usage[m.id] ?? 0}</td>
+                      {(() => {
+                        const h = health[m.id];
+                        const none = <span className="tpl-dash">—</span>;
+                        return (<>
+                          <td className="c-num">{h?.n ? <span className={h.n >= 2 && h.published / h.n < 0.5 ? "tpl-low" : undefined}>{h.published} {t("su", "of")} {h.n}</span> : none}</td>
+                          <td className="c-num hide-sm">{h?.days != null ? fmt1(h.days) : none}</td>
+                          <td className="c-num hide-sm">{h?.views != null ? Math.round(h.views).toLocaleString(lang === "en" ? "en-GB" : "it-IT") : none}</td>
+                          {!std && <td className="c-num hide-sm">{h?.rsvps != null ? fmt1(h.rsvps) : none}</td>}
+                          <td className="c-num">{h && (h.out || h.in) ? <span className="tpl-moves">{h.out ? <em className="is-out" title={t("Lasciato per un altro template", "Left for another template")}>−{h.out}</em> : null}{h.in ? <em className="is-in" title={t("Scelto al posto di un altro template", "Picked instead of another template")}>+{h.in}</em> : null}</span> : none}</td>
+                        </>);
+                      })()}
                       <td className="hide-sm">
                         <details className="tpl-cats-wrap is-row">
                           <summary>{th.categories.length ? catalog.categories.filter((c) => th.categories.includes(c.id)).map((c) => (lang === "en" ? c.nameEn : c.name)).join(", ") : t("nessuna", "none")}</summary>
@@ -215,7 +241,7 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
                 </div>
               </div>
               <h3>{themeCopy(m, lang)}{th.isNew && <span className="tpl-new">{t("Nuovo", "New")}</span>}</h3>
-              <small className="hint">{lang === "en" ? m.name : m.nameEn} · {(() => { const n = usage[m.id] ?? 0; return n === 0 ? t("mai scelto", "never chosen") : t(`${n} ${n === 1 ? "invito" : "inviti"}`, `${n} ${n === 1 ? "invitation" : "invitations"}`); })()}</small>
+              <small className="hint">{lang === "en" ? m.name : m.nameEn} · {(() => { const n = usage[m.id] ?? 0; const h = health[m.id]; return n === 0 ? t("mai scelto", "never chosen") : t(`${n} ${n === 1 ? "invito" : "inviti"}, ${h?.published ?? 0} online`, `${n} ${n === 1 ? "invitation" : "invitations"}, ${h?.published ?? 0} live`); })()}</small>
               <div className="tpl-tags"><span>IT · EN</span>{m.kind === "savethedate" && <span>Save the date</span>}{m.envelope && <span>{t("Busta-video", "Video envelope")}</span>}{m.backgroundVideo && <span>{t("Video di sfondo", "Background video")}</span>}{!th.enabled && <span className="is-off">{t("Disattivato", "Disabled")}</span>}</div>
               {/* Categorie del template: un tocco aggiunge o toglie. */}
               <details className="tpl-cats-wrap">

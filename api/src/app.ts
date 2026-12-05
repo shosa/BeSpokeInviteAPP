@@ -651,6 +651,8 @@ export async function buildApp() {
     // Una sola volta anche con due richieste insieme: vince solo l'aggiornamento che trova theme_changed_at ancora vuoto.
     const { rowCount } = await pool.query("UPDATE invitations SET config = $1, theme_changed_at = now() WHERE id = $2 AND theme_changed_at IS NULL", [JSON.stringify(config), inv.id]);
     if (!rowCount) return reply.code(409).send({ error: "Il template di questo invito è già stato cambiato una volta" });
+    // Per la salute dei template in console: da quale template a quale.
+    await pool.query("INSERT INTO events (type, invitation_id, user_id, detail) VALUES ('theme_changed', $1, $2, $3)", [inv.id, user.id, JSON.stringify({ from: current.themeId, to: theme.id })]).catch((e) => req.log.warn({ err: e }, "cambio template non registrato"));
     await recordSave(inv.id, user.id, changedSections(current, config)).catch((e) => req.log.warn({ err: e }, "attività dell'editor non registrata"));
     return { ok: true, config };
   });

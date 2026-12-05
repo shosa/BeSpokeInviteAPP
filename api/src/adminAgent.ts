@@ -26,9 +26,10 @@ const NOT_FOR_AGENT = [/\/themes\/upload$/, /^POST \/api\/admin\/music$/, /\/vie
 const WRITE_NOTES = `
 - POST /api/admin/users/:id/grant {product: "invitation" (Invito VIP: tutti i template + planner, Save the date e album) | "premium" (Invito Premium: tutti i template, senza planner) | "basic" (Invito base: solo template non Premium) | "planner" | "savethedate" | "album", qty: 1-10, reason: "omaggio"|"rimborso"|"prova"|…, notify: boolean (email con il link)} → acquisto da attivare per il cliente (ordine manuale). Rifiutato (409) per gli studi Pro: a loro si danno crediti con /api/admin/pro/:id/credits
 - DELETE /api/admin/pending/:id → toglie un acquisto da attivare non ancora usato
+- GET /api/admin/themes/health → per template: n inviti, published, days (mediana fino alla prima pubblicazione), views e rsvps medie degli online, out/in (cambi di template)
 - POST /api/admin/users/:id/access-link → manda per email il link personale per entrare
 - PATCH /api/admin/users/:id {role?: "admin"|"user", email?: nuova email (valida e non usata da altri), name?: nome} → anche più campi insieme
-- PATCH /api/admin/invitations/:id {addAssistantBonus: 1-1000} → regala richieste BeSpoke AI all'invito | {assistantCalls: n} → imposta le richieste usate (0 = azzera)
+- PATCH /api/admin/invitations/:id {addAssistantBonus: 1-1000} → regala richieste BeSpoke AI all'invito | {assistantCalls: n} → imposta le richieste usate (0 = azzera) | {reopenThemeChange: true} → il cambio unico di template torna disponibile
 - DELETE /api/admin/invitations/:id?confirm=<slug dell'invito> → elimina invito e risposte (irreversibile)
 - PATCH /api/admin/themes/:id {enabled?: boolean, premium?: boolean, categories?: string[]}
 - DELETE /api/admin/themes/:id → elimina un tema installato

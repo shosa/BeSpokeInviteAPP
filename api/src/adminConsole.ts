@@ -85,7 +85,7 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
       pool.query(`SELECT i.id, i.slug, i.status, i.tier, i.edit_count, i.views, i.created_at, i.config->>'themeId' AS theme,
                          i.config->'event'->>'title' AS title, i.config->'event'->>'eventDate' AS event_date,
                          (SELECT count(*)::int FROM rsvps r WHERE r.invitation_id = i.id) AS rsvps,
-                         i.assistant_calls, i.assistant_bonus, (i.editor_seen_at > now() - interval '90 seconds') AS live, i.last_edit_at
+                         i.assistant_calls, i.assistant_bonus, (i.editor_seen_at > now() - interval '90 seconds') AS live, i.last_edit_at, i.theme_changed_at
                   FROM invitations i WHERE i.user_id = $1 ORDER BY i.created_at DESC`, [id]),
       pool.query(`SELECT p.id, p.title, to_char(p.event_date, 'YYYY-MM-DD') AS event_date, p.invitation_id, p.created_at,
                          (SELECT count(*)::int FROM planner_tasks t WHERE t.planner_id = p.id) AS tasks,
@@ -217,5 +217,34 @@ export function registerAdminConsole(app: FastifyInstance, deps: Deps) {
     if (!(await requireAdmin(req, reply))) return;
     const { rows } = await pool.query("SELECT config->>'themeId' AS theme, count(*)::int AS n FROM invitations GROUP BY 1");
     return Object.fromEntries(rows.filter((r) => r.theme).map((r) => [r.theme, r.n]));
+  });
+
+  // Salute dei template: per ognuno quanti inviti arrivano alla pubblicazione, in quanti giorni (mediana, dalla
+  // creazione dell'invito alla prima pubblicazione), visite e risposte medie degli inviti online, cambi di template
+  // in uscita e in entrata (registrati come eventi theme_changed dal 2026-12).
+  app.get("/api/admin/themes/health", async (req, reply) => {
+    if (!(await requireAdmin(req, reply))) return;
+    const [stats, moves] = await Promise.all([
+      pool.query(`WITH inv AS (
+                    SELECT i.config->>'themeId' AS theme, i.edit_count >= 1 AS live, i.views,
+                           EXTRACT(EPOCH FROM (COALESCE((SELECT min(e.created_at) FROM invitation_edits e WHERE e.invitation_id = i.id AND e.kind = 'publish'), i.last_published_at) - i.created_at)) / 86400 AS days,
+                           (SELECT count(*) FROM rsvps r WHERE r.invitation_id = i.id) AS rsvps
+                      FROM invitations i)
+                  SELECT theme, count(*)::int AS n, count(*) FILTER (WHERE live)::int AS published,
+                         percentile_cont(0.5) WITHIN GROUP (ORDER BY days) FILTER (WHERE live AND days IS NOT NULL) AS days,
+                         avg(views) FILTER (WHERE live) AS views, avg(rsvps) FILTER (WHERE live) AS rsvps
+                    FROM inv WHERE theme IS NOT NULL GROUP BY theme`),
+      pool.query(`SELECT detail->>'from' AS from_id, detail->>'to' AS to_id, count(*)::int AS n FROM events
+                   WHERE type = 'theme_changed' GROUP BY 1, 2`),
+    ]);
+    const out: Record<string, { n: number; published: number; days: number | null; views: number | null; rsvps: number | null; out: number; in: number }> = {};
+    const at = (id: string) => (out[id] ??= { n: 0, published: 0, days: null, views: null, rsvps: null, out: 0, in: 0 });
+    const num = (v: unknown) => (v === null || v === undefined ? null : Math.round(Number(v) * 10) / 10);
+    for (const r of stats.rows) Object.assign(at(r.theme), { n: r.n, published: r.published, days: num(r.days), views: num(r.views), rsvps: num(r.rsvps) });
+    for (const r of moves.rows) {
+      if (r.from_id) at(r.from_id).out += r.n;
+      if (r.to_id) at(r.to_id).in += r.n;
+    }
+    return out;
   });
 }
