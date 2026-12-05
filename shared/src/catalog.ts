@@ -55,7 +55,8 @@ export function categoryEventType(c: Pick<TemplateCategory, "id" | "name" | "eve
   return undefined;
 }
 
-export type ThemeEntry = { enabled: boolean; premium: boolean; categories: string[]; manifest: ThemeManifest };
+// isNew: caricato dalla console e non ancora toccato (attivazione, Premium o categorie).
+export type ThemeEntry = { enabled: boolean; premium: boolean; categories: string[]; isNew?: boolean; manifest: ThemeManifest };
 
 export type MusicTrack = { id: string; title: string; artist: string; url: string; enabled: boolean; license: string };
 

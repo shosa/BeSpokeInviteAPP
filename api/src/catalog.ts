@@ -8,7 +8,7 @@ import { setThemeEventTypes } from "./engine/samples";
 export type StoredCatalog = {
   models: ModelDef[];
   addons: AddonDef[];
-  themes?: { id: string; enabled: boolean; premium?: boolean; categories?: string[] }[];
+  themes?: { id: string; enabled: boolean; premium?: boolean; categories?: string[]; isNew?: boolean }[];
   // Categorie dei template; finché la console non le salva valgono quelle predefinite.
   categories?: TemplateCategory[];
 };
@@ -36,7 +36,7 @@ export function themeEntries(stored: StoredCatalog["themes"], categories?: Templ
   return themes().map((t) => {
     const s = stored?.find((x) => x.id === t.manifest.id);
     const cats = s?.categories ?? (categories ? [] : ["matrimoni"]);
-    return { enabled: s?.enabled !== false, premium: s?.premium === true, categories: cats.filter((c) => known.has(c)), manifest: t.manifest };
+    return { enabled: s?.enabled !== false, premium: s?.premium === true, categories: cats.filter((c) => known.has(c)), ...(s?.isNew ? { isNew: true } : {}), manifest: t.manifest };
   });
 }
 
@@ -88,10 +88,12 @@ export async function loadCatalog(opts: { includeDisabled?: boolean } = {}): Pro
 export async function saveCatalog(input: StoredCatalog): Promise<void> {
   const now = await readFull();
   const catsOf = new Map(now.themes.map((t) => [t.manifest.id, t.categories]));
+  const newOf = new Map(now.themes.map((t) => [t.manifest.id, t.isNew === true]));
   const next: StoredCatalog = {
     ...input,
     categories: input.categories ?? now.categories,
-    themes: input.themes?.map((t) => ({ ...t, categories: t.categories ?? catsOf.get(t.id) ?? [] })),
+    // Il segno «nuovo» resta finché una richiesta non lo cambia esplicitamente.
+    themes: input.themes?.map((t) => ({ ...t, categories: t.categories ?? catsOf.get(t.id) ?? [], isNew: t.isNew ?? newOf.get(t.id) ?? false })),
   };
   await pool.query(
     `INSERT INTO settings (key, value, updated_at) VALUES ('catalog', $1, now())

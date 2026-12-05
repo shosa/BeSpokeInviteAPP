@@ -1722,7 +1722,9 @@ export async function buildApp() {
       const result = installThemeZip(buffer, { replace: req.query.replace === "1" });
       reloadThemes();
       const c = await loadFullCatalog();
-      const stored = c.themes.map((t) => ({ id: t.manifest.id, enabled: t.manifest.id === result.id && !result.replaced ? false : t.enabled, premium: t.premium }));
+      // Un tema appena caricato è «nuovo»: in console sta in cima, evidenziato, finché non lo si modifica.
+      const fresh = (id: string) => id === result.id && !result.replaced;
+      const stored = c.themes.map((t) => ({ id: t.manifest.id, enabled: fresh(t.manifest.id) ? false : t.enabled, premium: t.premium, ...(fresh(t.manifest.id) ? { isNew: true } : {}) }));
       await saveCatalog({ models: c.models, addons: c.addons, themes: stored });
       req.log.info({ theme: result.id, replaced: result.replaced }, "tema caricato dalla console");
       return reply.code(201).send(result);
@@ -1761,7 +1763,7 @@ export async function buildApp() {
     const knownCats = new Set(c.categories.map((x) => x.id));
     const cats = Array.isArray(b.categories) ? [...new Set(b.categories.map(String).filter((x) => knownCats.has(x)))] : null;
     const next = c.themes.map((t) => t.manifest.id === req.params.id
-      ? { id: t.manifest.id, enabled: typeof b.enabled === "boolean" ? b.enabled : t.enabled, premium: typeof b.premium === "boolean" ? b.premium : t.premium, categories: cats ?? t.categories }
+      ? { id: t.manifest.id, enabled: typeof b.enabled === "boolean" ? b.enabled : t.enabled, premium: typeof b.premium === "boolean" ? b.premium : t.premium, categories: cats ?? t.categories, isNew: false }
       : { id: t.manifest.id, enabled: t.enabled, premium: t.premium, categories: t.categories });
     if (!next.some((t) => t.enabled)) return reply.code(400).send({ error: "Serve almeno un tema attivo" });
     await saveCatalog({ models: c.models, addons: c.addons, themes: next });

@@ -35,7 +35,8 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
   }, [catalog]);
   // Ordine: i più usati in alto; i disattivati (spesso appena caricati) in cima nella loro vista.
   const shown = useMemo(() => {
-    const list = [...catalog.themes].sort((a, b) => (usage[b.manifest.id] ?? 0) - (usage[a.manifest.id] ?? 0));
+    // I template appena caricati (non ancora modificati) stanno in cima, poi i più usati.
+    const list = [...catalog.themes].sort((a, b) => Number(!!b.isNew) - Number(!!a.isNew) || (usage[b.manifest.id] ?? 0) - (usage[a.manifest.id] ?? 0));
     const byCat = cat === "-" ? list.filter((x) => x.categories.length === 0) : cat ? list.filter((x) => x.categories.includes(cat)) : list;
     if (view === "scelti") return byCat.filter((x) => (usage[x.manifest.id] ?? 0) > 0);
     if (view === "mai") return byCat.filter((x) => !usage[x.manifest.id]);
@@ -172,9 +173,9 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
                 {shown.map((th) => {
                   const m = th.manifest;
                   return (
-                    <tr key={m.id} className={th.enabled ? "" : "is-off"}>
+                    <tr key={m.id} className={[th.enabled ? "" : "is-off", th.isNew ? "is-new" : ""].filter(Boolean).join(" ") || undefined}>
                       <td className="c-thumb"><span className="tpl-mini" style={{ background: m.themeColor }}>{m.kind === "savethedate" ? null : m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" loading="lazy" decoding="async" />}</span></td>
-                      <td><b>{themeCopy(m, lang)}</b><small>{m.id}</small></td>
+                      <td><b>{themeCopy(m, lang)}{th.isNew && <span className="tpl-new">{t("Nuovo", "New")}</span>}</b><small>{m.id}</small></td>
                       <td className="c-num">{usage[m.id] ?? 0}</td>
                       <td className="hide-sm">
                         <details className="tpl-cats-wrap is-row">
@@ -206,14 +207,14 @@ export function ThemesAdmin({ catalog, onChanged, kind = "invitation" }: { catal
         {shown.map((th) => {
           const m = th.manifest;
           return (
-            <article key={m.id} className={`tpl-admin-card${th.enabled ? "" : " is-off"}`}>
+            <article key={m.id} className={`tpl-admin-card${th.enabled ? "" : " is-off"}${th.isNew ? " is-new" : ""}`}>
               <div className="tpl-phone">
                 <div className="tpl-screen" style={{ background: m.themeColor }}>
                   {/* Save the date: niente busta, si vede la pagina vera dal vivo (anche se il template è disattivato). */}
                   {m.kind === "savethedate" ? <ThemeLivePreview themeId={m.id} lang={lang === "en" ? "en" : "it"} /> : m.envelope?.poster && <img src={`/api/themes/${encodeURIComponent(m.id)}/cover.jpg`} alt="" width={480} height={853} loading="lazy" decoding="async" draggable={false} />}
                 </div>
               </div>
-              <h3>{themeCopy(m, lang)}</h3>
+              <h3>{themeCopy(m, lang)}{th.isNew && <span className="tpl-new">{t("Nuovo", "New")}</span>}</h3>
               <small className="hint">{lang === "en" ? m.name : m.nameEn} · {(() => { const n = usage[m.id] ?? 0; return n === 0 ? t("mai scelto", "never chosen") : t(`${n} ${n === 1 ? "invito" : "inviti"}`, `${n} ${n === 1 ? "invitation" : "invitations"}`); })()}</small>
               <div className="tpl-tags"><span>IT · EN</span>{m.kind === "savethedate" && <span>Save the date</span>}{m.envelope && <span>{t("Busta-video", "Video envelope")}</span>}{m.backgroundVideo && <span>{t("Video di sfondo", "Background video")}</span>}{!th.enabled && <span className="is-off">{t("Disattivato", "Disabled")}</span>}</div>
               {/* Categorie del template: un tocco aggiunge o toglie. */}
